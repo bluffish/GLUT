@@ -1,0 +1,74 @@
+{
+ "exact fp16": {
+  "bytes_frac": 1.0,
+  "val_alpha": 0.6648,
+  "val_greedy": 0.6709,
+  "val_kl_target": 0.6179,
+  "test_alpha": 0.6495,
+  "test_greedy": 0.6621,
+  "test_kl_target": 0.7207
+ },
+ "W4 g128 RTN": {
+  "bytes_frac": 0.2656,
+  "val_alpha": 0.5747,
+  "val_greedy": 0.5986,
+  "val_kl_target": 1.025,
+  "test_alpha": 0.5645,
+  "test_greedy": 0.5872,
+  "test_kl_target": 1.1094
+ },
+ "W3 g128 RTN": {
+  "bytes_frac": 0.2031,
+  "val_alpha": 0.2794,
+  "val_greedy": 0.3159,
+  "val_kl_target": 3.2858,
+  "test_alpha": 0.2888,
+  "test_greedy": 0.3069,
+  "test_kl_target": 3.0634
+ },
+ "W2 g64 RTN": {
+  "bytes_frac": 0.1562,
+  "val_alpha": 0.0078,
+  "val_greedy": 0.0054,
+  "val_kl_target": 12.2148,
+  "test_alpha": 0.0097,
+  "test_greedy": 0.0034,
+  "test_kl_target": 12.0192
+ },
+ "W2 g128 RTN": {
+  "bytes_frac": 0.1406,
+  "val_alpha": 0.0084,
+  "val_greedy": 0.0029,
+  "val_kl_target": 11.9735,
+  "test_alpha": 0.0201,
+  "test_greedy": 0.0178,
+  "test_kl_target": 11.0511
+ },
+ "W2 g128 GPTQ": {
+  "bytes_frac": 0.1406,
+  "val_alpha": 0.0609,
+  "val_greedy": 0.0527,
+  "val_kl_target": 8.0805,
+  "test_alpha": 0.0657,
+  "test_greedy": 0.0493,
+  "test_kl_target": 8.3915
+ },
+ "W2 g64 GPTQ": {
+  "bytes_frac": 0.1562,
+  "val_alpha": 0.1423,
+  "val_greedy": 0.1641,
+  "val_kl_target": 5.2397,
+  "test_alpha": 0.1628,
+  "test_greedy": 0.1646,
+  "test_kl_target": 5.2188
+ },
+ "W3 g128 GPTQ": {
+  "bytes_frac": 0.2031,
+  "val_alpha": 0.5479,
+  "val_greedy": 0.5752,
+  "val_kl_target": 1.0543,
+  "test_alpha": 0.5272,
+  "test_greedy": 0.5576,
+  "test_kl_target": 1.1895
+ }
+}

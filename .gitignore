@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+data/
+feat/cache/
+runs/
+logs/
+*.pt
