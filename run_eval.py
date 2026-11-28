@@ -33,14 +33,25 @@ def fingerprint(model):
     return h
 projs_set = set(n.rsplit(".", 1)[0] + "." + n.rsplit(".", 1)[1] for n in names)
 before = fingerprint(model)
+del projs   # memory: holding the original nn.Linear modules keeps all 1.76 GB of fp32 projection weights alive
 
 calib = torch.load(f"{lib.DATA}/calib_ids.pt")
 spec_ = importlib.util.spec_from_file_location("drafter", args.drafter)
 drafter = importlib.util.module_from_spec(spec_)
 spec_.loader.exec_module(drafter)
 
+import os
+_hold = os.path.join(lib.DATA, "hold_target_probs.pt")
+def _cached_target():
+    P = torch.load(_hold)                                   # [n_hold_seq, 256, V] fp16, from the real Qwen3-1.7B
+    class _T(nn.Module):
+        def forward(self, input_ids, use_cache=False):
+            i = next(k for k in range(P.shape[0]) if torch.equal(calib[60 + k:61 + k], input_ids))
+            class _O: pass
+            o = _O(); o.logits = P[i:i + 1].float().clamp(min=1e-30).log(); return o
+    return _T()
 ctx = dict(budget=lib.BUDGET, storage_cap=lib.STORAGE_CAP, names=names, shapes=shapes,
-           load_target=lib.load_target, fp16_bytes=fp16)
+           load_target=_cached_target if os.path.exists(_hold) else lib.load_target, fp16_bytes=fp16)
 installed = set()
 for name, spec in drafter.build(model, calib, ctx):
     assert name in shapes and name not in installed, f"bad or duplicate name {name}"
@@ -79,7 +90,10 @@ if over:
     out["error"] = f"over budget: {bytes_frac:.4f} > {lib.BUDGET}"
 print("RESULT " + json.dumps(out), flush=True)
 
-if args.outdir and not over:
+if args.outdir:
+    os.makedirs(args.outdir, exist_ok=True)
+    json.dump(out, open(f"{args.outdir}/val.json", "w"))
+if args.outdir and not over and os.environ.get("GLUT_TEST") == "1":
     ids, Pt = lib.load_split("test")
     tr = lib.evaluate(model, ids, Pt)
     with open(f"{args.outdir}/test.json", "w") as f:
