@@ -1,0 +1,13 @@
+{
+ "out": "runs/base572.pt",
+ "n_more": 512,
+ "build_s": 1821,
+ "bytes_frac": 0.1371,
+ "peak_rss_gb": 23.1,
+ "val_alpha": 0.4138,
+ "val_greedy": 0.3936,
+ "val_kl_target": 2.7917,
+ "test_alpha": 0.4511,
+ "test_greedy": 0.425,
+ "test_kl_target": 2.3858
+}

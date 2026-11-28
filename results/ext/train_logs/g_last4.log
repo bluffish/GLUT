@@ -1,0 +1,30 @@
+/opt/pytorch/lib/python3.12/site-packages/torch/cuda/__init__.py:61: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]Loading weights:  83%|████████▎ | 257/311 [00:00<00:00, 2567.78it/s]Loading weights: 100%|██████████| 311/311 [00:00<00:00, 2552.34it/s]
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]Loading weights:  79%|███████▉  | 247/311 [00:00<00:00, 2467.10it/s]Loading weights: 100%|██████████| 311/311 [00:00<00:00, 2549.35it/s]
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]Loading weights: 100%|██████████| 311/311 [00:00<00:00, 6247.26it/s]
+config {"init": "runs/base572.pt", "out": "runs/g_last4", "train_tokens": 1000000, "batch": 16, "lr": 0.08, "norm_lr": 0.0, "bias_lr": 1.0, "warmup": 50, "kl": 0.0, "tv": 1.0, "skip_checks": true, "only": "layers\\.(24|25|26|27)\\.(self_attn\\.o_proj|mlp\\.down_proj)", "final_norm_lr": 0.002, "ste": 0, "pow2": 0, "mm": "fp32", "eval_every": 40, "ckpt_every": 1000, "val_seqs": 16, "eval_sets": ["valbig"], "save": 0, "adam8bit": false, "check": false, "seed": 0}
+loaded 196 table layers, 1.76B table entries (21s)
+training 83.9M parameters in 8 tables
+3906 sequences, 244 steps of 16; start: val {"alpha": 0.4212, "alpha_lo": 0.4036, "alpha_hi": 0.4409, "greedy": 0.4031, "kl": 2.6128, "n_seq": 16}
+step 0/244 KL 3.5055 train alpha 0.3679 (1s, 12.5 GB)
+step 25/244 KL 3.3131 train alpha 0.3977 (20s, 13.1 GB)
+  eval at step 40: val alpha 0.4360 KL 2.6375, table entries changed 0.0688
+step 50/244 KL 3.5498 train alpha 0.3731 (41s, 13.1 GB)
+step 75/244 KL 2.9511 train alpha 0.4161 (61s, 13.1 GB)
+  eval at step 80: val alpha 0.4406 KL 2.5936, table entries changed 0.1518
+step 100/244 KL 3.5343 train alpha 0.3842 (82s, 13.1 GB)
+  eval at step 120: val alpha 0.4447 KL 2.6183, table entries changed 0.1882
+step 125/244 KL 2.9091 train alpha 0.4097 (103s, 13.1 GB)
+step 150/244 KL 3.3238 train alpha 0.3988 (123s, 13.1 GB)
+  eval at step 160: val alpha 0.4498 KL 2.6063, table entries changed 0.2017
+step 175/244 KL 3.1742 train alpha 0.4026 (144s, 13.1 GB)
+  eval at step 200: val alpha 0.4518 KL 2.6608, table entries changed 0.2053
+step 200/244 KL 3.2914 train alpha 0.3971 (165s, 13.1 GB)
+step 225/244 KL 2.9887 train alpha 0.4104 (185s, 13.1 GB)
+  eval at step 240: val alpha 0.4529 KL 2.6523, table entries changed 0.2056
+  eval at step 244: val alpha 0.4531 KL 2.6452, table entries changed 0.2056
+val (first 16 of valbig): training modules 0.4521, exported int8 drafter 0.4521
+FINAL valbig: alpha 0.4224 [0.4121, 0.4325] greedy 0.4047 KL 3.0267
+DONE
+EXIT=0

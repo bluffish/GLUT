@@ -1,0 +1,13 @@
+{
+ "out": "runs/base60.pt",
+ "n_more": 0,
+ "build_s": 381,
+ "bytes_frac": 0.1371,
+ "peak_rss_gb": 10.6,
+ "val_alpha": 0.2946,
+ "val_greedy": 0.2856,
+ "val_kl_target": 4.9916,
+ "test_alpha": 0.2165,
+ "test_greedy": 0.1929,
+ "test_kl_target": 5.7857
+}

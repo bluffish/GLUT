@@ -1,0 +1,28 @@
+/opt/pytorch/lib/python3.12/site-packages/torch/cuda/__init__.py:61: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]Loading weights:  82%|████████▏ | 254/311 [00:00<00:00, 2533.82it/s]Loading weights: 100%|██████████| 311/311 [00:00<00:00, 2582.29it/s]
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]Loading weights:  83%|████████▎ | 257/311 [00:00<00:00, 2563.58it/s]Loading weights: 100%|██████████| 311/311 [00:00<00:00, 2583.32it/s]
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]Loading weights: 100%|██████████| 311/311 [00:00<00:00, 6390.25it/s]
+config {"init": "runs/base60.pt", "out": "runs/p60_lr0.02", "train_tokens": 1000000, "batch": 16, "lr": 0.02, "norm_lr": 0.01, "warmup": 50, "tv": 0.0, "ste": 1, "pow2": 0, "mm": "fp32", "eval_every": 40, "ckpt_every": 1000, "val_seqs": 16, "eval_sets": ["valbig"], "save": 0, "adam8bit": false, "check": false, "seed": 0}
+loaded 196 table layers, 1.76B table entries (21s)
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]Loading weights:  86%|████████▌ | 268/311 [00:00<00:00, 2641.00it/s]Loading weights: 100%|██████████| 311/311 [00:00<00:00, 2655.88it/s]
+check 1: training modules vs saved drafter: mean TV between outputs 0.3949
+         per layer on the same input, relative squared difference: worst 4.mlp.down_proj 2.4e-11, 2.mlp.down_proj 1.3e-11, 5.mlp.down_proj 1.1e-11
+         val alpha: saved drafter 0.2567; training modules (fp32 products) 0.2507; with TF32 matmul 0.2558
+check 2: table output vs dense output on the same input, relative squared error by projection: q_proj 0.418 (max 9.328), k_proj 0.307 (max 5.971), v_proj 1.486 (max 34.716), o_proj 6.934 (max 184.957), gate_proj 0.076 (max 0.123), up_proj 0.233 (max 0.336), down_proj 0.316 (max 1.457)
+training 1.762B parameters
+3906 sequences, 244 steps of 16; start: val {"alpha": 0.2558, "alpha_lo": 0.2099, "alpha_hi": 0.2996, "greedy": 0.239, "kl": 5.0836, "n_seq": 16}
+step 0/244 KL 7.5990 train alpha 0.1799 (1s, 30.9 GB)
+step 25/244 KL 3.9763 train alpha 0.2254 (34s, 41.2 GB)
+  eval at step 40: val alpha 0.2034 KL 4.2328, table entries changed 0.0459
+step 50/244 KL 7.0597 train alpha 0.1206 (71s, 41.2 GB)
+step 75/244 KL 5.1868 train alpha 0.1362 (104s, 41.2 GB)
+  eval at step 80: val alpha 0.1420 KL 5.2020, table entries changed 0.0880
+step 100/244 KL 5.4464 train alpha 0.1348 (141s, 41.2 GB)
+  eval at step 120: val alpha 0.1468 KL 5.1189, table entries changed 0.1005
+step 125/244 KL 5.4250 train alpha 0.1182 (178s, 41.2 GB)
+step 150/244 KL 5.8029 train alpha 0.1023 (211s, 41.2 GB)
+  eval at step 160: val alpha 0.1197 KL 5.4667, table entries changed 0.1056
+step 175/244 KL 5.7731 train alpha 0.1035 (247s, 41.2 GB)
+  eval at step 200: val alpha 0.1205 KL 5.4044, table entries changed 0.1070
+step 200/244 KL 5.6859 train alpha 0.1056 (284s, 41.2 GB)

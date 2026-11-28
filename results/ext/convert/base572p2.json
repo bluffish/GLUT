@@ -1,0 +1,14 @@
+{
+ "out": "runs/base572p2.pt",
+ "n_more": 512,
+ "pow2": true,
+ "build_s": 1893,
+ "bytes_frac": 0.1371,
+ "peak_rss_gb": 23.0,
+ "val_alpha": 0.4175,
+ "val_greedy": 0.4009,
+ "val_kl_target": 2.8373,
+ "test_alpha": 0.4512,
+ "test_greedy": 0.4268,
+ "test_kl_target": 2.5163
+}
