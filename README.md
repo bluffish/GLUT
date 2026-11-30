@@ -81,7 +81,7 @@ Most of the gain comes from joint fine-tuning rather than from the injected feat
 | `lib.py` | `LUTLinear` layer, byte accounting, spec installation, α evaluation |
 | `prepare.py` | Builds the calibration, val and test token sets and the target probabilities |
 | `drafter.py` | Lookup-table conversion (method 1) |
-| `run_eval.py` | Builds a drafter from base Qwen3-0.6B, checks it is lookup-only, scores val (and test with `--outdir`) |
+| `run_eval.py` | Builds a drafter from base Qwen3-0.6B, checks it is lookup-only, scores val (and test with `--outdir` and `GLUT_TEST=1`) |
 | `baselines.py`, `gptq.py` | RTN and GPTQ baselines |
 | `head/` | Target-feature head (`head.py`), its evaluator, drafter feature extraction |
 | `feat/` | Target hidden-state extraction |
@@ -90,14 +90,16 @@ Most of the gain comes from joint fine-tuning rather than from the injected feat
 | `speed/` | CPU kernels for lookup, 2-bit and bf16 projections; end-to-end speculative sampling |
 | `bench/` | GPU speculative-decoding benchmark |
 | `results/` | Baselines and final scores as JSON |
+| `EXTENSIONS.md`, `xlib.py`, `xbuild.py`, `vocab/`, `qat/`, `speed/*2*` | Extensions: lookup output head, second lookup kernel, table training after conversion (results in `results/ext/`) |
+| `hillclimb/`, `hold_probs.py`, `diag_l2.py` | Hill-climb of the base-weights conversion (`hillclimb/HILLCLIMB.md`); its options are off by default and set through `GLUT_HP` |
 
 ## Running
 
 ```bash
-pip install torch transformers datasets
+pip install torch transformers datasets scipy
 python prepare.py                    # data/ (wikitext-103 + target probabilities)
 python baselines.py                  # RTN baselines; gptq.py for GPTQ
-python run_eval.py drafter.py --outdir runs/base
+GLUT_TEST=1 python run_eval.py drafter.py --outdir runs/base   # without GLUT_TEST=1 only val is scored
 ```
 
 Conversion of the joint-trained drafter plus the head refit ran as one 32-core, 180 GB CPU job of about 25 minutes. Joint training needs one GPU. The `.sbatch` files are for a Slurm cluster; run them from the repo root after editing `joint/env.sh`. Data, feature caches and checkpoints (~10 GB) are not included.

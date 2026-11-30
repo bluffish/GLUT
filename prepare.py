@@ -10,8 +10,11 @@ SEQ = 256
 tok = AutoTokenizer.from_pretrained(DRAFT)
 
 def chunks(split, n, skip=0):
-    WT = os.environ["GLUT_WIKITEXT"]
-    ds = load_dataset("parquet", data_files={"train": f"{WT}/train-00000-of-00002.parquet", "validation": f"{WT}/validation-00000-of-00001.parquet", "test": f"{WT}/test-00000-of-00001.parquet"}, split=split)
+    WT = os.environ.get("GLUT_WIKITEXT")   # optional local copy of wikitext-103-raw-v1 (its parquet files)
+    if WT:
+        ds = load_dataset("parquet", data_files={"train": f"{WT}/train-00000-of-00002.parquet", "validation": f"{WT}/validation-00000-of-00001.parquet", "test": f"{WT}/test-00000-of-00001.parquet"}, split=split)
+    else:
+        ds = load_dataset("Salesforce/wikitext", "wikitext-103-raw-v1", split=split)
     text = "\n".join(t for t in ds["text"] if len(t) > 200)
     ids = tok(text, return_tensors="pt").input_ids[0]
     return ids[skip:skip + n * SEQ].view(n, SEQ).clone()
