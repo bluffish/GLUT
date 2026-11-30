@@ -6,3 +6,5 @@ feat/cache/
 runs/
 logs/
 *.pt
+cluster/env.sh
+logs/

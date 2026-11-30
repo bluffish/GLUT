@@ -1,0 +1,1 @@
+{"BITS": {"model.layers.2.mlp.down_proj": 16, "model.layers.26.mlp.down_proj": 16, "model.layers.27.mlp.down_proj": 16}, "HAD": {"q_proj": 1024, "gate_proj": 1024, "o_proj": 2048}}

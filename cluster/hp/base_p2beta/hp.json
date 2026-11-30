@@ -1,0 +1,1 @@
+{"BETA": {"q_proj": 3.0, "k_proj": 3.0, "v_proj": 3.0, "o_proj": 10.0, "gate_proj": 3.0, "up_proj": 3.0, "down_proj": 10.0}}

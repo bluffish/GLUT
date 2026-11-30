@@ -24,6 +24,7 @@ from transformers import DynamicCache
 ap = argparse.ArgumentParser()
 ap.add_argument("--drafter", default="none", choices=["none", "exact", "q4", "q2", "lut", "lut2", "stub"])
 ap.add_argument("--lut", default=None)
+ap.add_argument("--dense", default=None, help="with --drafter exact: a joint-trained checkpoint (joint/train.py), LoRA merged, on the bf16 kernel")
 ap.add_argument("--head", default="bf16")
 ap.add_argument("--k", type=int, default=64)
 ap.add_argument("--gamma", type=int, nargs="+", default=[4])
@@ -60,7 +61,18 @@ def load_drafter(kind):
         mk = (lambda m: fast.FastLUT(m)) if kind == "lut" else (lambda m: fast2.FastLUT2(m, pf=a.pf, mode=a.mode))
         swap(d, lambda n, m: mk(m) if isinstance(m, lib.LUTLinear) else fast.FastBF16(m.weight.data))
     else:
-        d = lib.load_draft(torch.bfloat16)
+        if a.dense:
+            sys.path.insert(0, os.path.join(lib.ROOT, "joint"))
+            from common import load_dense, merge_dense
+            dft = torch.load(a.dense, map_location="cpu")["drafter"]
+            d = load_dense(next((v.shape[0] for n, v in dft.items() if n.endswith(".A")), 0))
+            nm = dict(d.named_parameters())
+            with torch.no_grad():
+                for n, v in dft.items():
+                    nm[n].copy_(v)
+            d = merge_dense(d).to(torch.bfloat16).eval()
+        else:
+            d = lib.load_draft(torch.bfloat16)
         Wh = d.lm_head.weight.data
         if kind == "stub":      # every projection and the head return zeros: the cost of everything else in a step
             class Zero(nn.Module):
@@ -137,7 +149,7 @@ if __name__ == "__main__":
     ids = xlib.load_ids(a.prompts)
     prompts = [ids[i, :PROMPT] for i in range(a.np)]
     target = load_target()
-    base = dict(drafter=a.drafter, lut=a.lut, head=a.head, k=a.k, n_prompts=a.np, new_tokens=a.new, tag=a.tag,
+    base = dict(drafter=a.drafter, lut=a.lut, dense=a.dense, head=a.head, k=a.k, n_prompts=a.np, new_tokens=a.new, tag=a.tag,
                 threads=os.environ.get("THREADS", "8"), torch_threads=torch.get_num_threads())
     rows = []
     if a.drafter == "none":

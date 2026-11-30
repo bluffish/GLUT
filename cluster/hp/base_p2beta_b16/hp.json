@@ -1,0 +1,1 @@
+{"BETA": {"q_proj": 3.0, "k_proj": 3.0, "v_proj": 3.0, "o_proj": 10.0, "gate_proj": 3.0, "up_proj": 3.0, "down_proj": 10.0}, "BITS": {"model.layers.2.mlp.down_proj": 16, "model.layers.26.mlp.down_proj": 16, "model.layers.27.mlp.down_proj": 16}}
