@@ -2,11 +2,14 @@
 trained RMSNorms, no feature injection) to lookup tables with a drafter build file, check it
 is lookup-only and within budget, and save lut.pt.
 Usage: build_lut.py DRAFTER.py OUTDIR   ->  prints 'CONVERT {json}'
+POW2=1 quantizes every int8 table with power-of-two steps as it is installed (the format of the integer
+kernel, speed/kernels2.c lut2_fwd), so that later layers are calibrated on it, as xbuild.py does.
 """
 import sys, os, json, time, hashlib, importlib.util, torch, torch.nn as nn
 R = os.environ.get("GLUT_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, f"{R}/joint"); sys.path.insert(0, R)
 from common import load_dense, merge_dense, CACHE
-import lib
+import lib, xlib
+POW2 = os.environ.get("POW2", "0") == "1"
 SEED = int(os.environ.get("SEED", "0")); torch.manual_seed(SEED)
 torch.set_num_threads(int(os.environ.get("THREADS", "8")))
 ART, OUT = sys.argv[1], sys.argv[2]; os.makedirs(OUT, exist_ok=True); t0 = time.time()
@@ -38,7 +41,12 @@ try:
     installed = set()
     for n, spec in dr.build(model, calib, ctx):
         if n not in shapes or n in installed: fail(f"bad or duplicate name {n}")
-        lib.install(model, n, spec); installed.add(n)
+        mod = lib.install(model, n, spec); installed.add(n)
+        if POW2 and mod.bits == 8:
+            q, s_, r_, mid = xlib.quant_parts(spec["T"].float(), True)
+            mod.Tq.copy_(q.to(torch.int8)); mod.s.copy_(s_); mod.r.copy_(r_)
+            if mod.bias is None: mod.register_buffer("bias", mid.sum(0))
+            else: mod.bias.add_(mid.sum(0))
 except SystemExit: raise
 except Exception as e:
     import traceback; traceback.print_exc(); fail(f"build raised {type(e).__name__}: {e}"[:300])
