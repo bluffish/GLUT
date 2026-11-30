@@ -1,0 +1,63 @@
+config {"init": "runs/base572p2.pt", "out": "runs/tail14_p2", "train_tokens": 4000000, "batch": 16, "lr": 0.08, "norm_lr": 0.0, "bias_lr": 1.0, "warmup": 50, "kl": 0.0, "tv": 1.0, "skip_checks": false, "only": "layers\\.(1[4-9]|2[0-7])\\.(self_attn\\.o_proj|mlp\\.down_proj)", "final_norm_lr": 0.0, "ste": 0, "pow2": 0, "mm": "fp32", "eval_every": 100, "ckpt_every": 1000, "val_seqs": 16, "eval_sets": ["val", "test", "valbig", "testbig"], "save": 1, "adam8bit": false, "check": false, "seed": 0}
+loaded 196 table layers, 1.76B table entries (24s)
+check 1: training modules vs saved drafter: mean TV between outputs 0.3052
+         per layer on the same input, relative squared difference: worst 14.self_attn.o_proj 1.7e-06, 5.self_attn.o_proj 1.1e-06, 27.mlp.down_proj 8.0e-07
+         val alpha: saved drafter 0.4167; training modules (fp32 products) 0.4171; with TF32 matmul 0.4184
+training 293.6M parameters in 28 tables
+15625 sequences, 976 steps of 16; start: val {"alpha": 0.4184, "alpha_lo": 0.4009, "alpha_hi": 0.4378, "greedy": 0.4009, "kl": 2.7716, "n_seq": 16}
+step 0/976 KL 3.5881 train alpha 0.3743 (2s, 14.7 GB)
+step 25/976 KL 3.2489 train alpha 0.3813 (51s, 15.1 GB)
+step 50/976 KL 3.6759 train alpha 0.3447 (101s, 15.1 GB)
+step 75/976 KL 2.9829 train alpha 0.3996 (150s, 15.1 GB)
+  eval at step 100: val alpha 0.4250 KL 3.1056, table entries changed 0.1468
+step 100/976 KL 3.6479 train alpha 0.3680 (203s, 15.1 GB)
+step 125/976 KL 3.3173 train alpha 0.3847 (252s, 15.1 GB)
+step 150/976 KL 3.8158 train alpha 0.3811 (301s, 15.1 GB)
+step 175/976 KL 3.5884 train alpha 0.3868 (351s, 15.1 GB)
+  eval at step 200: val alpha 0.4199 KL 3.3815, table entries changed 0.2234
+step 200/976 KL 3.8835 train alpha 0.3745 (404s, 15.1 GB)
+step 225/976 KL 3.4688 train alpha 0.3869 (453s, 15.1 GB)
+step 250/976 KL 3.4347 train alpha 0.4146 (502s, 15.1 GB)
+step 275/976 KL 3.7496 train alpha 0.3779 (536s, 15.1 GB)
+  eval at step 300: val alpha 0.4243 KL 3.1712, table entries changed 0.2698
+step 300/976 KL 3.7056 train alpha 0.3715 (567s, 15.1 GB)
+step 325/976 KL 3.8378 train alpha 0.3833 (617s, 15.1 GB)
+step 350/976 KL 3.6575 train alpha 0.3832 (665s, 15.1 GB)
+step 375/976 KL 3.4367 train alpha 0.3961 (714s, 15.1 GB)
+  eval at step 400: val alpha 0.4294 KL 3.2079, table entries changed 0.2982
+step 400/976 KL 3.3699 train alpha 0.4109 (766s, 15.1 GB)
+step 425/976 KL 4.1974 train alpha 0.3588 (816s, 15.1 GB)
+step 450/976 KL 3.6236 train alpha 0.3979 (864s, 15.1 GB)
+step 475/976 KL 3.9817 train alpha 0.3800 (912s, 15.1 GB)
+  eval at step 500: val alpha 0.4346 KL 3.1381, table entries changed 0.3151
+step 500/976 KL 3.5220 train alpha 0.4072 (966s, 15.1 GB)
+step 525/976 KL 3.7613 train alpha 0.3952 (1014s, 15.1 GB)
+step 550/976 KL 3.4635 train alpha 0.3979 (1063s, 15.1 GB)
+step 575/976 KL 3.8320 train alpha 0.3784 (1109s, 15.1 GB)
+  eval at step 600: val alpha 0.4379 KL 3.1944, table entries changed 0.3245
+step 600/976 KL 3.7565 train alpha 0.3824 (1135s, 15.1 GB)
+step 625/976 KL 3.6950 train alpha 0.3953 (1156s, 15.1 GB)
+step 650/976 KL 3.6706 train alpha 0.3944 (1177s, 15.1 GB)
+step 675/976 KL 3.5742 train alpha 0.3919 (1198s, 15.1 GB)
+  eval at step 700: val alpha 0.4460 KL 3.1579, table entries changed 0.3292
+step 700/976 KL 3.4490 train alpha 0.4040 (1220s, 15.1 GB)
+step 725/976 KL 3.7576 train alpha 0.4058 (1241s, 15.1 GB)
+step 750/976 KL 3.5795 train alpha 0.3979 (1262s, 15.1 GB)
+step 775/976 KL 3.6623 train alpha 0.3858 (1283s, 15.1 GB)
+  eval at step 800: val alpha 0.4439 KL 3.2352, table entries changed 0.3309
+step 800/976 KL 3.6986 train alpha 0.3966 (1306s, 15.1 GB)
+step 825/976 KL 3.5517 train alpha 0.4047 (1327s, 15.1 GB)
+step 850/976 KL 3.8611 train alpha 0.3897 (1348s, 15.1 GB)
+step 875/976 KL 3.5732 train alpha 0.4072 (1369s, 15.1 GB)
+  eval at step 900: val alpha 0.4465 KL 3.1718, table entries changed 0.3314
+step 900/976 KL 3.6189 train alpha 0.3997 (1391s, 15.1 GB)
+step 925/976 KL 3.5433 train alpha 0.4078 (1412s, 15.1 GB)
+step 950/976 KL 3.4874 train alpha 0.4126 (1433s, 15.1 GB)
+step 975/976 KL 3.5000 train alpha 0.4073 (1454s, 15.1 GB)
+  eval at step 976: val alpha 0.4466 KL 3.1448, table entries changed 0.3314
+val (first 16 of valbig): training modules 0.4449, exported int8 drafter 0.4429
+FINAL val: alpha 0.4458 [0.4259, 0.4663] greedy 0.4395 KL 3.1169
+FINAL test: alpha 0.4807 [0.4604, 0.4999] greedy 0.4673 KL 3.0958
+FINAL valbig: alpha 0.4188 [0.4079, 0.4291] greedy 0.4055 KL 3.4663
+FINAL testbig: alpha 0.4187 [0.4126, 0.4250] greedy 0.4113 KL 3.3134
+DONE

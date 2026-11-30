@@ -1,0 +1,23 @@
+/opt/pytorch/lib/python3.12/site-packages/torch/cuda/__init__.py:61: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]Loading weights:  76%|███████▌  | 235/311 [00:00<00:00, 2338.93it/s]Loading weights: 100%|██████████| 311/311 [00:00<00:00, 2389.86it/s]
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]Loading weights:  80%|███████▉  | 248/311 [00:00<00:00, 2472.03it/s]Loading weights: 100%|██████████| 311/311 [00:00<00:00, 2492.14it/s]
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]Loading weights: 100%|██████████| 311/311 [00:00<00:00, 6481.31it/s]
+config {"init": "runs/base572.pt", "out": "runs/g_normonly", "train_tokens": 1000000, "batch": 16, "lr": 0.08, "norm_lr": 0.0, "bias_lr": 1.0, "warmup": 50, "kl": 0.0, "tv": 1.0, "skip_checks": true, "only": "NOTHING", "final_norm_lr": 0.002, "ste": 0, "pow2": 0, "mm": "fp32", "eval_every": 40, "ckpt_every": 1000, "val_seqs": 16, "eval_sets": ["valbig"], "save": 0, "adam8bit": false, "check": false, "seed": 0}
+loaded 196 table layers, 1.76B table entries (22s)
+training 0.0M parameters in 0 tables
+3906 sequences, 244 steps of 16; start: val {"alpha": 0.4212, "alpha_lo": 0.4036, "alpha_hi": 0.4409, "greedy": 0.4031, "kl": 2.6128, "n_seq": 16}
+step 0/244 KL 3.5055 train alpha 0.3679 (1s, 12.3 GB)
+step 25/244 KL 3.1444 train alpha 0.3894 (20s, 12.3 GB)
+Traceback (most recent call last):
+  File "/home/ubuntu/GLUT/qat/train.py", line 364, in <module>
+    log(f"  eval at step {step + 1}: val alpha {v['alpha']:.4f} KL {v['kl']:.4f}, table entries changed {frac_changed():.4f}")
+                                                                                                         ^^^^^^^^^^^^^^
+  File "/opt/pytorch/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 116, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ubuntu/GLUT/qat/train.py", line 316, in frac_changed
+    return sum((m.ints().to(torch.int8).cpu() != m.q0).sum().item() for m in tmods) / sum(m.u.numel() for m in tmods)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ZeroDivisionError: division by zero
+EXIT=1

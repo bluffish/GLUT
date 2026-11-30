@@ -1,0 +1,23 @@
+config {"init": "runs/base572p2.pt", "out": "runs/tail14_p2_1m", "train_tokens": 1000000, "batch": 16, "lr": 0.08, "norm_lr": 0.0, "bias_lr": 1.0, "warmup": 50, "kl": 0.0, "tv": 1.0, "skip_checks": true, "only": "layers\\.(1[4-9]|2[0-7])\\.(self_attn\\.o_proj|mlp\\.down_proj)", "final_norm_lr": 0.0, "ste": 0, "pow2": 0, "mm": "fp32", "eval_every": 100, "ckpt_every": 1000, "val_seqs": 16, "eval_sets": ["val", "test", "valbig", "testbig"], "save": 1, "adam8bit": false, "check": false, "seed": 0}
+loaded 196 table layers, 1.76B table entries (23s)
+training 293.6M parameters in 28 tables
+3906 sequences, 244 steps of 16; start: val {"alpha": 0.4184, "alpha_lo": 0.4009, "alpha_hi": 0.4378, "greedy": 0.4009, "kl": 2.7716, "n_seq": 16}
+step 0/244 KL 3.5881 train alpha 0.3743 (2s, 13.7 GB)
+step 25/244 KL 3.3318 train alpha 0.3838 (51s, 15.1 GB)
+step 50/244 KL 3.5786 train alpha 0.3550 (101s, 15.1 GB)
+step 75/244 KL 2.9770 train alpha 0.4104 (151s, 15.1 GB)
+  eval at step 100: val alpha 0.4337 KL 2.8373, table entries changed 0.1273
+step 100/244 KL 3.5057 train alpha 0.3777 (204s, 15.1 GB)
+step 125/244 KL 3.1355 train alpha 0.3928 (253s, 15.1 GB)
+step 150/244 KL 3.5521 train alpha 0.3906 (303s, 15.1 GB)
+step 175/244 KL 3.2909 train alpha 0.3934 (352s, 15.1 GB)
+  eval at step 200: val alpha 0.4447 KL 2.7828, table entries changed 0.1511
+step 200/244 KL 3.3540 train alpha 0.3919 (405s, 15.1 GB)
+step 225/244 KL 3.1000 train alpha 0.4071 (455s, 15.1 GB)
+  eval at step 244: val alpha 0.4473 KL 2.8193, table entries changed 0.1514
+val (first 16 of valbig): training modules 0.4442, exported int8 drafter 0.4423
+FINAL val: alpha 0.4496 [0.4265, 0.4727] greedy 0.4409 KL 2.7811
+FINAL test: alpha 0.4833 [0.4634, 0.5015] greedy 0.4727 KL 2.6573
+FINAL valbig: alpha 0.4180 [0.4076, 0.4281] greedy 0.4031 KL 3.1771
+FINAL testbig: alpha 0.4157 [0.4093, 0.4222] greedy 0.4088 KL 3.0678
+DONE

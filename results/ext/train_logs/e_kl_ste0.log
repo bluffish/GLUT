@@ -1,0 +1,13 @@
+/opt/pytorch/lib/python3.12/site-packages/torch/cuda/__init__.py:61: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]Loading weights:  84%|████████▍ | 261/311 [00:00<00:00, 2609.60it/s]Loading weights: 100%|██████████| 311/311 [00:00<00:00, 2627.89it/s]
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]Loading weights:  80%|████████  | 249/311 [00:00<00:00, 2489.58it/s]Loading weights: 100%|██████████| 311/311 [00:00<00:00, 2524.56it/s]
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]Loading weights: 100%|██████████| 311/311 [00:00<00:00, 6253.88it/s]
+config {"init": "runs/base572.pt", "out": "runs/e_kl_ste0", "train_tokens": 500000, "batch": 16, "lr": 0.02, "norm_lr": 0.0, "bias_lr": 0.0, "warmup": 50, "kl": 1.0, "tv": 0.0, "skip_checks": true, "ste": 0, "pow2": 0, "mm": "fp32", "eval_every": 30, "ckpt_every": 1000, "val_seqs": 16, "eval_sets": ["valbig"], "save": 0, "adam8bit": false, "check": false, "seed": 0}
+loaded 196 table layers, 1.76B table entries (21s)
+training 1.762B parameters
+1953 sequences, 122 steps of 16; start: val {"alpha": 0.4212, "alpha_lo": 0.4036, "alpha_hi": 0.4409, "greedy": 0.4031, "kl": 2.6128, "n_seq": 16}
+step 0/122 KL 3.5055 train alpha 0.3679 (1s, 17.0 GB)
+step 25/122 KL 4.5554 train alpha 0.1527 (23s, 18.3 GB)
+  eval at step 30: val alpha 0.0949 KL 5.1949, table entries changed 0.0038
+step 50/122 KL 5.1066 train alpha 0.1022 (48s, 18.3 GB)
