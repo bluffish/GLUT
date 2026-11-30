@@ -1,4 +1,4 @@
-"""Target-feature head. build(train, ctx) -> spec dict for head/eval_head.py.
+"""Target-feature head. build(train, ctx) -> spec dict for the head evaluator.
 
 Input: the target's (Qwen3-1.7B) final hidden state k positions back (lag k = 1..4),
 standardized (in_scale = 1/sd) and product-quantized in 2-dim chunks with K = 64 prototypes.

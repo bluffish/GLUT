@@ -16,6 +16,9 @@ Backward a table layer has no gradient with respect to its input (the codes are 
           as codes downstream do not move. This is what works, for the later layers only.
         --ste 1: the dense layer's weight as the input gradient (joint/common.py). Makes it worse.
         --ste 2: the slope of the table itself. Makes it worse.
+Formats int8 tables are trained as above. A 16-bit (fp16) table has no integer step: its entries are trained
+        as real numbers, with the learning rate in units of 1/127 of the 99.9th-percentile magnitude of its
+        column. An encoder's input scale and Hadamard rotation (drafter.py's INSCALE and HAD) are kept.
 Loss    total variation distance to the target (1 - acceptance), the target run online on the same
         batch. --kl adds KL(target || drafter), which lowers KL and lowers acceptance.
 
@@ -90,32 +93,57 @@ class OneHotMM(torch.autograd.Function):
 class LUTQAT(nn.Module):
     def __init__(self, lut, Wd, gen):
         super().__init__()
-        assert lut.in_scale is None and not lut.had and lut.bits == 8
+        assert lut.bits in (8, 16)
         C, K, L, m = lut.C, lut.K, lut.L, lut.m
-        self.C, self.K, self.L, self.m = C, K, L, m
+        self.C, self.K, self.L, self.m, self.bits, self.had = C, K, L, m, lut.bits, lut.had
+        self.register_buffer("in_scale", None if lut.in_scale is None else lut.in_scale.float().clone())
         self.register_buffer("P", lut.P.float().clone())
         self.register_buffer("Pn", (self.P * self.P).sum(-1)[:, None, :])
         self.register_buffer("off", torch.arange(C) * K)
-        self.register_buffer("s", lut.s.float().clone())
-        self.register_buffer("r", lut.r.float().clone())
         self.register_buffer("bias0", torch.zeros(m) if lut.bias is None else lut.bias.float().clone())
-        self.register_buffer("bstep", self.s.mean() * self.r)            # one table step per column, for the bias
-        u = lut.Tq.float() + (torch.rand(C, K, m, generator=gen) - 0.5) * 0.98
+        if lut.bits == 8:
+            self.register_buffer("s", lut.s.float().clone())
+            self.register_buffer("r", lut.r.float().clone())
+            self.register_buffer("bstep", self.s.mean() * self.r)        # one table step per column, for the bias
+            u = lut.Tq.float() + (torch.rand(C, K, m, generator=gen) - 0.5) * 0.98
+            self.q0 = lut.Tq.clone().reshape(C * K, m)    # stays on the CPU; only for the entries-changed count
+        else:
+            # fp16 table (no integer step): real-valued entries in units of 1/127 of the column's
+            # 99.9th-percentile magnitude, so that the learning rate means about what it means for int8.
+            # The few very large rows (the position-0 sink cells) do not set the unit.
+            T = lut.Tq.float().reshape(C * K, m)
+            step = T.abs().kthvalue(max(1, int(0.999 * C * K)), dim=0).values.clamp(min=1e-12) / 127
+            self.register_buffer("s", torch.ones(C))
+            self.register_buffer("r", step)
+            self.register_buffer("bstep", step.clone())
+            u = T / step
+            self.q0 = u.clone()                           # stays on the CPU; only for the entries-changed count
         self.u = nn.Parameter(u.reshape(C * K, m).contiguous())
         self.beta = nn.Parameter(torch.zeros(m))
-        self.q0 = lut.Tq.clone().reshape(C * K, m)        # stays on the CPU; only for the entries-changed count
         self.register_buffer("Wd", None if Wd is None else Wd.to(torch.bfloat16))
         self.mm = torch.bfloat16 if args.mm == "bf16" else torch.float32
 
     @torch.no_grad()
     def codes(self, xf):
-        xs = xf.view(-1, self.C, self.L).transpose(0, 1)
+        if self.in_scale is not None:
+            xf = xf * self.in_scale
+        if self.had:
+            xf = lib.fwht(xf, self.had)
+        xs = xf.reshape(-1, self.C, self.L).transpose(0, 1)
         return (self.Pn - 2 * xs @ self.P.transpose(1, 2)).argmin(-1).transpose(0, 1) + self.off
 
     def ints(self):
         return self.u.detach().round().clamp(-128, 127)
 
+    def n_changed(self):
+        """Entries that differ from the converted table (fp16: moved by more than half a unit)."""
+        if self.bits == 16:
+            return ((self.u.detach().cpu() - self.q0).abs() > 0.5).sum().item()
+        return (self.ints().to(torch.int8).cpu() != self.q0).sum().item()
+
     def table(self):
+        if self.bits == 16:
+            return self.u * self.r
         q = self.u + (self.ints() - self.u).detach()
         return (q.view(self.C, self.K, self.m) * self.s[:, None, None] * self.r).view(self.C * self.K, self.m)
 
@@ -133,9 +161,13 @@ class LUTQAT(nn.Module):
     def export(self):
         mod = lib.LUTLinear.__new__(lib.LUTLinear)
         nn.Module.__init__(mod)
-        mod.C, mod.K, mod.L, mod.m, mod.bits, mod.had = self.C, self.K, self.L, self.m, 8, 0
-        for k, v in (("P", self.P), ("Tq", self.ints().view(self.C, self.K, self.m).to(torch.int8)), ("r", self.r), ("s", self.s),
-                     ("bias", self.bias0 + self.beta.detach() * self.bstep), ("in_scale", None)):
+        mod.C, mod.K, mod.L, mod.m, mod.bits, mod.had = self.C, self.K, self.L, self.m, self.bits, self.had
+        if self.bits == 16:
+            Tq, r = (self.u.detach() * self.r).view(self.C, self.K, self.m).half(), torch.ones_like(self.r)
+        else:
+            Tq, r = self.ints().view(self.C, self.K, self.m).to(torch.int8), self.r
+        for k, v in (("P", self.P), ("Tq", Tq), ("r", r), ("s", self.s),
+                     ("bias", self.bias0 + self.beta.detach() * self.bstep), ("in_scale", self.in_scale)):
             mod.register_buffer(k, v)
         return mod
 
@@ -184,7 +216,7 @@ slope_diff = {}
 for n in names:
     p, a = n.rsplit(".", 1)
     lut = model.get_submodule(n)
-    if args.pow2:
+    if args.pow2 and lut.bits == 8:
         xlib.requant(lut, pow2=True)
     Wd = reparam_weight(n, dense[n].weight.data.float(), rep) if args.ste else None
     if args.ste == 2:
@@ -219,7 +251,7 @@ def startup_checks():
     ref = xlib.load_lut(args.init)
     if args.pow2:
         for m in ref.modules():
-            if isinstance(m, lib.LUTLinear):
+            if isinstance(m, lib.LUTLinear) and m.bits == 8:
                 xlib.requant(m, pow2=True)
     ref = ref.to(dev)
     ids = valsub[:2].to(dev)
@@ -317,7 +349,7 @@ def save_ckpt(step):
 @torch.no_grad()
 def frac_changed():
     """Fraction of the trained tables' int8 entries that differ from the converted drafter's."""
-    return sum((m.ints().to(torch.int8).cpu() != m.q0).sum().item() for m in tmods) / max(1, sum(m.u.numel() for m in tmods))
+    return sum(m.n_changed() for m in tmods) / max(1, sum(m.u.numel() for m in tmods))
 
 
 @torch.no_grad()
