@@ -45,6 +45,8 @@ import math
 import time
 import torch
 import torch.nn.functional as F
+import ctypes
+from scipy.linalg import lapack
 
 L, K, NSEQ, BS = 4, 16, 60, 4   # L4 K16 int8 fits the 0.1406 budget; HOLD of the NSEQ are held out
 HOLD = 4   # calibration sequences held out of all fitting, used only to pick the output temperature
@@ -64,6 +66,13 @@ KAPPA = 16.0   # pseudo-count pulling the exact-input cell means toward P (only 
 DRIFT_CLIP = 4.0   # per-token drift-target norm clipped at this multiple of the median norm
 PAIR_DOWN = True   # choose down_proj's channel pairing (via a free permutation of the MLP intermediate dim)
 KM_LOG = []   # per-group k-means init stats, printed once per layer
+KM_IT = 20   # Lloyd iterations per k-means run
+HAD = {}   # group-source projection type -> blockwise Hadamard size applied in the encoder (adds only, no bytes)
+PRIOR_ONLY = False   # beta -> infinity for layers >= LATE_FROM (not in SINK_KEEP): tables = cell-mean exact input x W, no ridge solve
+SINK_KEEP = ()   # layers that always keep the base BETA (e.g. the sink-writing layer 2), whatever LATE_FROM says
+LATE_BETA_SCALE, LATE_FROM = 1.0, 3   # ridge prior multiplier for layers >= LATE_FROM (sink layers keep BETA)
+PRIOR_EXCL_POS0 = False   # ridge prior centre: per-cell mean of the exact input over non-position-0 tokens only
+INSCALE = ()   # group-source projection types whose encoder scales input channel j by s_j ~ ||W[:, j]|| (output-weighted metric)
 
 
 def balanced_groups(imp, Lg):
@@ -121,7 +130,9 @@ def lloyd(X, cent, iters):
     """Lloyd iterations from init cent. X [C,N,L], cent [C,K,L] -> (cent, SSE per codebook [C])."""
     C, N, Ld = X.shape
     K_ = cent.shape[1]
-    assign = lambda c: ((c * c).sum(-1)[:, None, :] - 2 * X @ c.transpose(1, 2)).argmin(-1)
+    def assign(c, bs=128):   # codebooks in blocks of bs: same result, bounded [bs, N, K] temporaries
+        return torch.cat([((c[i:i + bs] * c[i:i + bs]).sum(-1)[:, None, :] - 2 * X[i:i + bs] @ c[i:i + bs].transpose(1, 2)).argmin(-1)
+                          for i in range(0, C, bs)])
     for _ in range(iters):
         a = assign(cent)
         sums = torch.zeros(C, K_, Ld).scatter_add_(1, a[..., None].expand(-1, -1, Ld), X)
@@ -202,10 +213,12 @@ def gram(idx, CK, nb=GRAM_NB):
         oh = onehot(idx[s:s + CHUNK], CK)
         for a, b in zip(edges[:-1], edges[1:]):
             G[a:b, a:].addmm_(oh[:, a:b].T, oh[:, a:])
-    U = G.triu(1)        # strict upper triangle is complete; lower part is partial/zero
-    G.triu_()
-    G.add_(U.T)
-    del U
+    # mirror the complete upper blocks into the lower ones in place (no full-size temporary; same values
+    # as the original triu/add mirror). Diagonal blocks were accumulated in full.
+    blocks = list(zip(edges[:-1], edges[1:]))
+    for i, (a, b) in enumerate(blocks):
+        for c, e in blocks[i + 1:]:
+            G[c:e, a:b] = G[a:b, c:e].T
     return G
 
 
@@ -236,11 +249,13 @@ def table0(P, W):
     return torch.einsum("ckl,mcl->ckm", P, W.view(m, C, Ld)).reshape(C * K_, m)
 
 
-def cell_means(idx, X, P, kappa=None):
+def cell_means(idx, X, P, kappa=None, mask=None):
     """Per-(codebook, code) mean of X's own subspace over the tokens in that cell, shrunk toward P
     with kappa pseudo-tokens (empty/rare cells fall back to P). idx [N, C] flat codes, X [N, d]."""
     kappa = KAPPA if kappa is None else kappa
     C, K_, Ld = P.shape
+    if mask is not None:   # only these tokens contribute to the cell means
+        idx, X = idx[mask], X[mask]
     fi = idx.reshape(-1)
     S = torch.zeros(C * K_, Ld).index_add_(0, fi, X.reshape(-1, Ld))
     n = torch.bincount(fi, minlength=C * K_).float()
@@ -261,7 +276,7 @@ def ptype(n):
 
 
 def bits_of(n):
-    return BITS.get(ptype(n), 8)
+    return BITS.get(n, BITS.get(ptype(n), 8))   # full projection name first, then projection type
 
 
 def center(T, C):
@@ -270,6 +285,19 @@ def center(T, C):
     Tr = T.reshape(C, -1, T.shape[1])
     mid = (Tr.amax(1) + Tr.amin(1)) / 2
     return (Tr - mid[:, None, :]).reshape(T.shape), mid.sum(0)
+
+
+def fwht(x, b):
+    """Blockwise normalized Walsh-Hadamard transform over the last dim (same as lib.fwht; self-inverse)."""
+    sh = x.shape
+    x = x.reshape(-1, sh[-1] // b, b)
+    h = 1
+    while h < b:
+        x = x.view(x.shape[0], x.shape[1], -1, 2, h)
+        a, c = x[..., 0, :], x[..., 1, :]
+        x = torch.stack((a + c, a - c), dim=-2)
+        h *= 2
+    return x.reshape(sh) / math.sqrt(b)
 
 
 def layer_of(n):
@@ -327,14 +355,14 @@ def run_layer(layer, hs, kws, grab=(), stop_at=None):
 
 
 @torch.no_grad()
-def fit_group(Xc, Xe, Ws, add=None):
+def fit_group(Xc, Xe, Ws, add=None, tok_mask=None):
     """Shared-input projections. Xc: converted-model input (codes), Xe: exact input (target).
     Ws: list of (name, W [m,d]). add: {name: [N, m]} extra target (residual drift).
     Returns P, {name: T [C*K, m]}."""
     add = add or {}
     N, d = Xc.shape
     sub = Xc if N <= KM_N else Xc[torch.randperm(N, generator=torch.Generator().manual_seed(1))[:KM_N]]
-    P, kst = kmeans(sub.reshape(sub.shape[0], d // L, L).transpose(0, 1).contiguous(), K)
+    P, kst = kmeans(sub.reshape(sub.shape[0], d // L, L).transpose(0, 1).contiguous(), K, iters=KM_IT)
     KM_LOG.append(f"{ptype(Ws[0][0]).split('_')[0]} {kst}")
     del sub
     C = P.shape[0]
@@ -342,24 +370,34 @@ def fit_group(Xc, Xe, Ws, add=None):
     idx = flat_idx(encode(Xc, P), K)
     # ridge prior centre = per-cell mean of the EXACT input (the target's input), not the
     # converted-input k-means centroid P. The encoder still uses P.
-    Pe = cell_means(idx, Xe, P)
+    Pe = cell_means(idx, Xe, P, mask=tok_mask)
+    lyr = layer_of(Ws[0][0])
+    if PRIOR_ONLY and lyr >= LATE_FROM and lyr not in SINK_KEEP:   # limit of the ridge fit as lam -> inf
+        return P, {n: table0(Pe, W) for n, W in Ws}
     G = gram(idx, CK)
     Ts = {}
     by_lam = {}
     for n, W in Ws:
-        by_lam.setdefault(BETA[ptype(n)] * N / K, []).append((n, W))
+        by_lam.setdefault(BETA[ptype(n)] * (LATE_BETA_SCALE if layer_of(n) >= LATE_FROM and layer_of(n) not in SINK_KEEP else 1.0) * N / K, []).append((n, W))
+    single = len(by_lam) == 1
     for lam, grp in by_lam.items():
-        Lc = chol(G, lam)
+        if single:   # memory: factor G in place with LAPACK (G is not needed again); upper triangle (C order) = L^T
+            G.diagonal().add_(lam)
+            _, info = lapack.spotrf(G.numpy().T, lower=1, clean=0, overwrite_a=1)
+            assert info == 0, f"spotrf info {info}"
+            Lc, up = G, True
+        else:
+            Lc, up = chol(G, lam), False
         if d < sum(W.shape[0] for _, W in grp):
-            M = torch.cholesky_solve(at_mul(idx, Xe, CK) + lam * pblk(Pe), Lc)
+            M = torch.cholesky_solve(at_mul(idx, Xe, CK) + lam * pblk(Pe), Lc, upper=up)
             for n, W in grp:
                 Ts[n] = M @ W.T
                 if n in add:
-                    Ts[n] += torch.cholesky_solve(at_mul(idx, add[n], CK), Lc)
+                    Ts[n] += torch.cholesky_solve(at_mul(idx, add[n], CK), Lc, upper=up)
             del M
         else:
             for n, W in grp:
-                Ts[n] = torch.cholesky_solve(at_mul(idx, Xe, CK, W, add.get(n)) + lam * table0(Pe, W), Lc)
+                Ts[n] = torch.cholesky_solve(at_mul(idx, Xe, CK, W, add.get(n)) + lam * table0(Pe, W), Lc, upper=up)
         del Lc
     return P, Ts
 
@@ -570,12 +608,29 @@ def build(model, calib, ctx):
                     dstats.append("down " + st)
                     del D
                 del h1e
-            P, Ts = fit_group(Xc, Xe, Ws, add)
+            # optional encoder transform x -> H (s * x): the encoder sees the transformed input and the tables
+            # are fit against W' = (W / s) H, which leaves y = W x exact (H is symmetric and self-inverse)
+            st_ = ptype(src)
+            had = HAD.get(st_, 0)
+            isc = None
+            if st_ in INSCALE and st_ != "down_proj":
+                wc = sum(W.pow(2).sum(0) for _, W in Ws)
+                lw = wc.clamp(min=wc.max().item() * 1e-8).log()
+                isc = (0.5 * (lw - lw.mean())).exp().clamp(1e-3, 1e3)
+            if had or isc is not None:
+                tfx = lambda X: fwht(X * isc if isc is not None else X, had) if had else X * isc
+                tfw = lambda W: fwht(W / isc if isc is not None else W, had) if had else W / isc
+                P, Ts = fit_group(tfx(Xc), tfx(Xe), [(n, tfw(W)) for n, W in Ws], add, tok_mask=(~pos0 if PRIOR_EXCL_POS0 else None))
+            else:
+                P, Ts = fit_group(Xc, Xe, Ws, add, tok_mask=(~pos0 if PRIOR_EXCL_POS0 else None))
             del Xc, Xe, Ws, add
             C = P.shape[0]
             for n in gnames:
-                T, bias = center(Ts.pop(n), C)
-                yield n, dict(P=P, T=T.reshape(C, K, -1).contiguous(), bits=bits_of(n), bias=bias)
+                if bits_of(n) == 16:   # fp16 tables: no midrange centering (keeps ordinary entries near 0, where fp16 is precise)
+                    T, bias = Ts.pop(n), None
+                else:
+                    T, bias = center(Ts.pop(n), C)
+                yield n, dict(P=P, T=T.reshape(C, K, -1).contiguous(), bits=bits_of(n), bias=bias, in_scale=isc, had_block=had)
         he = he_next
         hd = hd1 = float("nan")
         if li != layers[-1]:
@@ -592,6 +647,8 @@ def build(model, calib, ctx):
             hd1 = (dd[~pos0].sum() / ee[~pos0].sum()).item()   # without the position-0 sink tokens
             del hef, dd, ee
         cur.clear()
+        gc.collect()
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
         print(f"[seq] layer {li} done at {time.time() - t0:.0f}s (exact fwd {t_ex:.1f}s, "
               f"converted fwds {t_cv:.1f}s) resid drift {hd:.4f} no-pos0 {hd1:.4f} | drift tgt: "
               + "; ".join(dstats) + " | km " + ", ".join(KM_LOG), flush=True)
@@ -614,3 +671,18 @@ def build(model, calib, ctx):
             print(f"[tgt] skipped at {time.time() - t0:.0f}s -> exact reference", flush=True)
         pick_temperature(model, base, hold, he_hold, pt)
         del pt
+
+
+# ---- hillclimb overrides (GLUT_HP='{"NAME": value, ...}'); BETA_SCALE multiplies every BETA ----
+import json as _json, os as _os
+_HP = _json.loads(_os.environ.get("GLUT_HP", "{}"))
+for _k, _v in _HP.items():
+    if _k == "BETA_SCALE":
+        BETA = {k: v * _v for k, v in BETA.items()}
+    elif _k == "T_GRID":
+        T_GRID = tuple(_v)
+    else:
+        assert _k in globals(), f"unknown hyperparameter {_k}"
+        globals()[_k] = _v
+if _HP:
+    print("[hp] overrides", _HP, flush=True)

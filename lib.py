@@ -7,8 +7,8 @@ import torch, torch.nn as nn, torch.nn.functional as F
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
-DRAFT = "Qwen/Qwen3-0.6B"
-TARGET = "Qwen/Qwen3-1.7B"
+DRAFT = os.environ.get("GLUT_DRAFT", "Qwen/Qwen3-0.6B")
+TARGET = os.environ.get("GLUT_TARGET", "Qwen/Qwen3-1.7B")
 BUDGET = 0.1406        # bytes read per token, as a fraction of the fp16 projections (= 2-bit weights with group size 128)
 STORAGE_CAP = 4.0      # total table entries <= 4 x (number of fp16 weights)
 torch.set_num_threads(int(os.environ.get("THREADS", "8")))

@@ -1,0 +1,158 @@
+[mem] 0s 13 MB at _find_and_load:1369 > _find_and_load_unlocked:1340 > _load_unlocked:935 > exec_module:1023 > get_code:1119 > get_data:1219
+[mem] 1s 437 MB at _call_with_frames_removed:488 > _find_and_load:1369 > _find_and_load_unlocked:1340 > _load_unlocked:935 > exec_module:1329 > _call_with_frames_removed:488
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s][mem] 4s 2147 MB at _load_pretrained_model:4591 > convert_and_load_state_dict_in_model:1975 > convert:1176 > materialize_tensors:1138 > result:455 > wait:359
+Loading weights:   0%|          | 1/311 [00:00<01:51,  2.77it/s]Loading weights:  15%|█▌        | 48/311 [00:00<00:01, 134.41it/s]Loading weights:  34%|███▍      | 105/311 [00:00<00:00, 256.42it/s]Loading weights:  54%|█████▎    | 167/311 [00:00<00:00, 359.22it/s]Loading weights:  71%|███████   | 221/311 [00:00<00:00, 409.09it/s][mem] 5s 4440 MB at _load_pretrained_model:4591 > convert_and_load_state_dict_in_model:1975 > convert:1176 > materialize_tensors:1138 > result:455 > wait:359
+Loading weights:  90%|█████████ | 280/311 [00:00<00:00, 458.50it/s]Loading weights: 100%|██████████| 311/311 [00:00<00:00, 338.15it/s]
+[mem] 5s 5038 MB at <module>:16 > run_path:294 > _run_module_code:98 > _run_code:88 > <module>:35 > fingerprint:32
+[seq] manual-layer check errs 0.00e+00 0.00e+00 0.00e+00 0.00e+00 -> manual
+[mem] 26s 3742 MB at _call_impl:1798 > wrapped_func:178 > forward:245 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:62
+[mem] 46s 4061 MB at build:558 > apply:398 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:93 > embedding_bag:2828
+[mem] 66s 4275 MB at no_grad:92 > build:616 > no_grad:158 > fit_group:359 > kmeans:169 > pp_init:155
+[mem] 87s 4786 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:223
+[seq] layer 0 done at 88s (exact fwd 2.9s, converted fwds 13.8s) resid drift 0.0658 no-pos0 0.0656 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o zero; down pos0 0.007 kept 1.000 clipped 0.000 | km q pp-win 0.72 sse 0.981/0.975, o pp-win 0.68 sse 0.981/0.977, gate pp-win 0.61 sse 0.996/0.993, down pp-win 0.80 sse 0.959/0.957
+[mem] 107s 4965 MB at wrapped_func:178 > forward:250 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:96 > embedding_bag:2839
+[mem] 128s 3968 MB at build:558 > apply:398 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:93 > embedding_bag:2828
+[mem] 148s 4189 MB at no_grad:92 > build:616 > no_grad:158 > fit_group:359 > kmeans:169 > pp_init:154
+[mem] 168s 4673 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:223
+[seq] layer 1 done at 169s (exact fwd 2.9s, converted fwds 14.8s) resid drift 0.0532 no-pos0 0.0525 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.008 kept 1.000 clipped 0.000; down pos0 0.008 kept 1.000 clipped 0.000 | km q pp-win 0.57 sse 0.996/0.993, o pp-win 0.62 sse 0.996/0.992, gate pp-win 0.50 sse 0.997/0.993, down pp-win 0.79 sse 0.960/0.958
+[mem] 189s 5004 MB at _call_impl:1798 > wrapped_func:178 > forward:247 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:64
+[mem] 209s 4033 MB at build:558 > apply:398 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:90 > encode:84
+[mem] 229s 4136 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:169 > lloyd:133 > assign:130
+[mem] 249s 4678 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:231
+[seq] layer 2 done at 249s (exact fwd 2.9s, converted fwds 13.4s) resid drift 0.0333 no-pos0 39.4505 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.023 kept 0.999 clipped 0.000; down pos0 0.016 kept 0.999 clipped 0.000 | km q pp-win 0.52 sse 0.994/0.990, o pp-win 0.64 sse 0.993/0.990, gate pp-win 0.57 sse 0.996/0.993, down pp-win 0.77 sse 0.083/0.082
+[mem] 269s 4988 MB at wrapped_func:178 > forward:246 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:90 > encode:86
+[mem] 290s 3947 MB at no_grad:92 > build:559 > apply:398 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:64
+[mem] 310s 4021 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:169 > lloyd:133 > assign:130
+[mem] 330s 4578 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:223
+[seq] layer 3 done at 332s (exact fwd 2.8s, converted fwds 14.5s) resid drift 0.0013 no-pos0 0.1267 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.033 kept 0.989 clipped 0.001; down pos0 0.825 kept 0.175 clipped 0.010 | km q pp-win 0.57 sse 0.998/0.995, o pp-win 0.73 sse 0.980/0.978, gate pp-win 0.57 sse 0.997/0.995, down pp-win 0.81 sse 0.952/0.951
+[mem] 350s 4969 MB at _call_impl:1798 > wrapped_func:178 > forward:247 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:93
+[mem] 371s 3994 MB at build:558 > apply:398 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:93 > embedding_bag:2828
+[mem] 391s 4032 MB at no_grad:92 > build:616 > no_grad:158 > fit_group:359 > kmeans:169 > lloyd:134
+[mem] 411s 4679 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:225
+[seq] layer 4 done at 411s (exact fwd 3.0s, converted fwds 14.1s) resid drift 0.0013 no-pos0 0.0806 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.880 kept 0.125 clipped 0.004; down pos0 0.893 kept 0.112 clipped 0.004 | km q pp-win 0.56 sse 0.997/0.994, o pp-win 0.66 sse 0.993/0.990, gate pp-win 0.58 sse 0.997/0.994, down pp-win 0.82 sse 0.951/0.949
+[mem] 431s 4994 MB at wrapped_func:178 > forward:246 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:95 > embedding_bag:2839
+[mem] 451s 4011 MB at build:558 > apply:398 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:90 > encode:86
+[mem] 471s 4128 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:169 > lloyd:133 > assign:130
+[mem] 492s 4580 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:223
+[seq] layer 5 done at 493s (exact fwd 3.0s, converted fwds 15.1s) resid drift 0.0012 no-pos0 0.0652 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.895 kept 0.110 clipped 0.004; down pos0 0.885 kept 0.122 clipped 0.003 | km q pp-win 0.53 sse 0.997/0.993, o pp-win 0.69 sse 0.991/0.988, gate pp-win 0.57 sse 0.997/0.994, down pp-win 0.79 sse 0.974/0.972
+[mem] 512s 4961 MB at wrapped_func:178 > forward:246 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:90 > encode:84
+[mem] 532s 4621 MB at _run_code:88 > <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391
+[mem] 552s 4466 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:169 > lloyd:133 > assign:130
+[mem] 574s 4580 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:223
+[seq] layer 6 done at 575s (exact fwd 3.0s, converted fwds 13.9s) resid drift 0.0012 no-pos0 0.0604 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.881 kept 0.125 clipped 0.003; down pos0 0.878 kept 0.128 clipped 0.003 | km q pp-win 0.55 sse 0.998/0.995, o pp-win 0.70 sse 0.990/0.988, gate pp-win 0.53 sse 1.000/0.996, down pp-win 0.79 sse 0.972/0.970
+[mem] 584s 5383 MB at _run_code:88 > <module>:56 > no_grad:92 > build:546 > no_grad:157 > run_layer:348
+[mem] 605s 4359 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:169 > lloyd:133 > assign:130
+[mem] 625s 4383 MB at apply:398 > <lambda>:562 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:93 > embedding_bag:2828
+[mem] 645s 4724 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:368 > gram:211
+[mem] 665s 4503 MB at _run_module_code:98 > _run_code:88 > <module>:56 > no_grad:92 > build:631 > flat:402
+[seq] layer 7 done at 660s (exact fwd 2.8s, converted fwds 15.5s) resid drift 0.0012 no-pos0 0.0567 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.867 kept 0.140 clipped 0.003; down pos0 0.868 kept 0.139 clipped 0.003 | km q pp-win 0.55 sse 0.998/0.996, o pp-win 0.60 sse 0.996/0.993, gate pp-win 0.54 sse 1.000/0.996, down pp-win 0.80 sse 0.959/0.957
+[mem] 685s 3918 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:168 > lloyd:133 > assign:130
+[mem] 706s 4395 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:364 > encode:191
+[mem] 726s 4265 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:169 > lloyd:133 > assign:130
+[mem] 746s 4607 MB at build:627 > apply:398 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:90 > encode:84
+[seq] layer 8 done at 743s (exact fwd 3.2s, converted fwds 14.5s) resid drift 0.0012 no-pos0 0.0527 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.853 kept 0.155 clipped 0.003; down pos0 0.852 kept 0.157 clipped 0.004 | km q pp-win 0.50 sse 0.999/0.995, o pp-win 0.73 sse 0.990/0.987, gate pp-win 0.52 sse 0.999/0.996, down pp-win 0.78 sse 0.975/0.973
+[mem] 766s 4280 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:168 > lloyd:133 > assign:130
+[mem] 786s 4442 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:168 > lloyd:137 > assign:130
+[mem] 806s 4262 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:169 > lloyd:133 > assign:130
+[mem] 827s 4682 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:231
+[seq] layer 9 done at 827s (exact fwd 2.9s, converted fwds 14.7s) resid drift 0.0012 no-pos0 0.0455 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.842 kept 0.167 clipped 0.004; down pos0 0.828 kept 0.182 clipped 0.004 | km q pp-win 0.50 sse 0.999/0.995, o pp-win 0.63 sse 0.994/0.991, gate pp-win 0.61 sse 0.998/0.995, down pp-win 0.80 sse 0.968/0.966
+[mem] 847s 4983 MB at wrapped_func:178 > forward:245 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:95 > embedding_bag:2839
+[mem] 867s 4001 MB at no_grad:92 > build:558 > apply:398 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:96
+[mem] 887s 4146 MB at no_grad:92 > build:616 > no_grad:158 > fit_group:359 > kmeans:169 > pp_init:154
+[mem] 910s 4678 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:223
+[seq] layer 10 done at 911s (exact fwd 3.3s, converted fwds 15.4s) resid drift 0.0013 no-pos0 0.0379 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.822 kept 0.188 clipped 0.004; down pos0 0.816 kept 0.195 clipped 0.004 | km q pp-win 0.59 sse 0.997/0.995, o pp-win 0.60 sse 0.996/0.994, gate pp-win 0.55 sse 0.998/0.995, down pp-win 0.81 sse 0.963/0.961
+[mem] 930s 5001 MB at wrapped_func:178 > forward:247 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:92 > encode:86
+[mem] 950s 4620 MB at _run_code:88 > <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391
+[mem] 971s 4489 MB at no_grad:92 > build:616 > no_grad:158 > fit_group:359 > kmeans:169 > pp_init:147
+[mem] 994s 4679 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:223
+[seq] layer 11 done at 996s (exact fwd 2.7s, converted fwds 14.8s) resid drift 0.0013 no-pos0 0.0345 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.785 kept 0.227 clipped 0.004; down pos0 0.701 kept 0.316 clipped 0.003 | km q pp-win 0.56 sse 0.999/0.996, o pp-win 0.70 sse 0.993/0.991, gate pp-win 0.52 sse 0.998/0.995, down pp-win 0.72 sse 0.979/0.976
+[mem] 1014s 4933 MB at wrapped_func:178 > forward:247 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:92 > encode:86
+[mem] 1035s 4301 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:225
+[mem] 1055s 4591 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:168 > lloyd:133 > assign:130
+[mem] 1075s 4631 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:368 > gram:211
+[seq] layer 12 done at 1082s (exact fwd 3.3s, converted fwds 15.4s) resid drift 0.0013 no-pos0 0.0284 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.730 kept 0.286 clipped 0.003; down pos0 0.728 kept 0.288 clipped 0.003 | km q pp-win 0.55 sse 0.998/0.995, o pp-win 0.64 sse 0.995/0.993, gate pp-win 0.50 sse 0.999/0.995, down pp-win 0.71 sse 0.984/0.981
+[mem] 1095s 5066 MB at no_grad:92 > build:616 > no_grad:158 > fit_group:359 > kmeans:169 > lloyd:133
+[mem] 1115s 4403 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:368 > gram:211
+[mem] 1135s 4501 MB at no_grad:92 > build:616 > no_grad:158 > fit_group:359 > kmeans:168 > lloyd:133
+[mem] 1155s 4632 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:368 > gram:211
+[seq] layer 13 done at 1164s (exact fwd 3.1s, converted fwds 14.1s) resid drift 0.0013 no-pos0 0.0261 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.746 kept 0.268 clipped 0.004; down pos0 0.721 kept 0.295 clipped 0.004 | km q pp-win 0.46 sse 0.999/0.996, o pp-win 0.65 sse 0.995/0.993, gate pp-win 0.55 sse 0.999/0.996, down pp-win 0.75 sse 0.983/0.980
+[mem] 1176s 5077 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:168 > lloyd:133 > assign:130
+[mem] 1196s 4404 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:368 > gram:211
+[mem] 1216s 4507 MB at build:562 > apply:398 > <lambda>:562 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:93
+[mem] 1236s 4748 MB at no_grad:92 > build:616 > no_grad:158 > fit_group:368 > gram:209 > onehot:199
+[seq] layer 14 done at 1246s (exact fwd 3.3s, converted fwds 13.8s) resid drift 0.0013 no-pos0 0.0247 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.731 kept 0.284 clipped 0.004; down pos0 0.718 kept 0.298 clipped 0.004 | km q pp-win 0.52 sse 0.999/0.996, o pp-win 0.66 sse 0.992/0.989, gate pp-win 0.65 sse 0.997/0.994, down pp-win 0.74 sse 0.979/0.975
+[mem] 1256s 5102 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:168 > lloyd:133 > assign:130
+[mem] 1277s 4153 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:367 > flat_idx:195
+[mem] 1297s 4464 MB at apply:398 > <lambda>:562 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:93 > embedding_bag:2828
+[mem] 1317s 4728 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:368 > gram:211
+[seq] layer 15 done at 1328s (exact fwd 2.9s, converted fwds 15.4s) resid drift 0.0014 no-pos0 0.0254 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.724 kept 0.292 clipped 0.004; down pos0 0.677 kept 0.341 clipped 0.004 | km q pp-win 0.58 sse 0.997/0.995, o pp-win 0.67 sse 0.996/0.994, gate pp-win 0.54 sse 0.998/0.995, down pp-win 0.77 sse 0.976/0.973
+[mem] 1337s 4920 MB at _wrapped_call_impl:1787 > _call_impl:1798 > forward:82 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:134
+[mem] 1357s 4357 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:169 > lloyd:133 > assign:130
+[mem] 1377s 4360 MB at apply:398 > <lambda>:562 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:93 > embedding_bag:2828
+[mem] 1397s 4729 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:368 > gram:211
+[seq] layer 16 done at 1412s (exact fwd 3.1s, converted fwds 15.0s) resid drift 0.0019 no-pos0 0.0314 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.673 kept 0.346 clipped 0.004; down pos0 0.613 kept 0.408 clipped 0.003 | km q pp-win 0.53 sse 1.000/0.996, o pp-win 0.70 sse 0.991/0.988, gate pp-win 0.55 sse 0.999/0.996, down pp-win 0.81 sse 0.962/0.959
+[mem] 1418s 4489 MB at run_path:294 > _run_module_code:98 > _run_code:88 > <module>:56 > no_grad:92 > build:532
+[mem] 1438s 3947 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:169 > lloyd:133 > assign:130
+[mem] 1458s 4389 MB at build:562 > apply:398 > <lambda>:562 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:93
+[mem] 1478s 4702 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:368 > gram:211
+[seq] layer 17 done at 1491s (exact fwd 2.9s, converted fwds 13.7s) resid drift 0.0023 no-pos0 0.0287 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.506 kept 0.521 clipped 0.003; down pos0 0.446 kept 0.584 clipped 0.003 | km q pp-win 0.56 sse 0.998/0.995, o pp-win 0.68 sse 0.994/0.992, gate pp-win 0.55 sse 0.998/0.995, down pp-win 0.86 sse 0.926/0.924
+[mem] 1499s 4797 MB at _call_impl:1798 > forward:83 > _wrapped_call_impl:1787 > _call_impl:1893 > inner:1880 > forward:134
+[mem] 1519s 4330 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:169 > lloyd:133 > assign:130
+[mem] 1539s 4462 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:383 > at_mul:231
+[mem] 1559s 4832 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:368 > gram:211
+[seq] layer 18 done at 1572s (exact fwd 3.0s, converted fwds 14.5s) resid drift 0.0027 no-pos0 0.0270 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.418 kept 0.613 clipped 0.003; down pos0 0.395 kept 0.637 clipped 0.003 | km q pp-win 0.58 sse 0.997/0.994, o pp-win 0.70 sse 0.993/0.991, gate pp-win 0.52 sse 0.999/0.995, down pp-win 0.89 sse 0.919/0.917
+[mem] 1579s 4740 MB at _call_impl:1798 > forward:82 > _wrapped_call_impl:1787 > _call_impl:1893 > inner:1880 > forward:134
+[mem] 1599s 4373 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:169 > lloyd:133 > assign:130
+[mem] 1619s 4401 MB at apply:398 > <lambda>:562 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:93 > embedding_bag:2828
+[mem] 1639s 4731 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:368 > gram:211
+[seq] layer 19 done at 1650s (exact fwd 2.9s, converted fwds 14.5s) resid drift 0.0042 no-pos0 0.0326 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.337 kept 0.696 clipped 0.003; down pos0 0.276 kept 0.758 clipped 0.003 | km q pp-win 0.54 sse 0.997/0.993, o pp-win 0.75 sse 0.991/0.988, gate pp-win 0.52 sse 0.998/0.995, down pp-win 0.86 sse 0.909/0.907
+[mem] 1660s 4989 MB at run_path:294 > _run_module_code:98 > _run_code:88 > <module>:56 > no_grad:92 > build:548
+[mem] 1680s 3925 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:169 > lloyd:133 > assign:130
+[mem] 1700s 4420 MB at apply:398 > <lambda>:562 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:90 > encode:84
+[mem] 1720s 4735 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:368 > gram:211
+[seq] layer 20 done at 1730s (exact fwd 3.2s, converted fwds 14.2s) resid drift 0.0055 no-pos0 0.0302 | drift tgt: pair balanced scale a=1 (fixed) (0.3s); o pos0 0.214 kept 0.821 clipped 0.002; down pos0 0.194 kept 0.840 clipped 0.002 | km q pp-win 0.58 sse 0.997/0.993, o pp-win 0.76 sse 0.990/0.987, gate pp-win 0.52 sse 0.998/0.994, down pp-win 0.90 sse 0.896/0.894
+[mem] 1741s 5071 MB at no_grad:92 > build:616 > no_grad:158 > fit_group:359 > kmeans:168 > lloyd:133
+[mem] 1761s 4407 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:368 > gram:211
+[mem] 1781s 4550 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:168 > lloyd:133 > assign:130
+[mem] 1806s 4588 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:223
+[seq] layer 21 done at 1807s (exact fwd 3.0s, converted fwds 12.4s) resid drift 0.0072 no-pos0 0.0282 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.152 kept 0.881 clipped 0.002; down pos0 0.135 kept 0.896 clipped 0.002 | km q pp-win 0.56 sse 0.997/0.994, o pp-win 0.86 sse 0.963/0.961, gate pp-win 0.52 sse 0.999/0.995, down pp-win 0.91 sse 0.865/0.863
+[mem] 1826s 4965 MB at wrapped_func:178 > forward:245 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:90 > encode:86
+[mem] 1846s 4650 MB at _run_code:88 > <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391
+[mem] 1866s 4534 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:168 > lloyd:133 > assign:130
+[mem] 1889s 4589 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:223
+[seq] layer 22 done at 1891s (exact fwd 3.0s, converted fwds 14.8s) resid drift 0.0083 no-pos0 0.0242 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.107 kept 0.923 clipped 0.002; down pos0 0.105 kept 0.925 clipped 0.002 | km q pp-win 0.53 sse 0.999/0.995, o pp-win 0.79 sse 0.983/0.982, gate pp-win 0.58 sse 0.997/0.995, down pp-win 0.95 sse 0.843/0.842
+[mem] 1909s 4983 MB at wrapped_func:178 > forward:246 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:92 > encode:86
+[mem] 1929s 4003 MB at build:558 > apply:398 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:93 > embedding_bag:2828
+[mem] 1949s 4145 MB at no_grad:92 > build:616 > no_grad:158 > fit_group:359 > kmeans:169 > pp_init:152
+[mem] 1972s 4685 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:223
+[seq] layer 23 done at 1974s (exact fwd 3.0s, converted fwds 15.0s) resid drift 0.0092 no-pos0 0.0218 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.082 kept 0.944 clipped 0.001; down pos0 0.080 kept 0.946 clipped 0.001 | km q pp-win 0.57 sse 0.997/0.994, o pp-win 0.77 sse 0.981/0.979, gate pp-win 0.54 sse 0.998/0.995, down pp-win 0.94 sse 0.825/0.824
+[mem] 1992s 4963 MB at wrapped_func:178 > forward:245 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:93 > embedding_bag:2828
+[mem] 2012s 4553 MB at _run_code:88 > <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391
+[mem] 2032s 4525 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:168 > lloyd:137 > assign:130
+[mem] 2055s 4590 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:223
+[seq] layer 24 done at 2055s (exact fwd 3.1s, converted fwds 14.4s) resid drift 0.0092 no-pos0 0.0173 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.064 kept 0.959 clipped 0.001; down pos0 0.061 kept 0.962 clipped 0.001 | km q pp-win 0.59 sse 0.996/0.994, o pp-win 0.79 sse 0.973/0.971, gate pp-win 0.54 sse 0.996/0.993, down pp-win 0.92 sse 0.880/0.878
+[mem] 2075s 5001 MB at wrapped_func:178 > forward:245 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:96 > embedding_bag:2839
+[mem] 2095s 4646 MB at _run_code:88 > <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391
+[mem] 2115s 4598 MB at no_grad:92 > build:616 > no_grad:158 > fit_group:359 > kmeans:169 > pp_init:158
+[mem] 2137s 4687 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:223
+[seq] layer 25 done at 2138s (exact fwd 2.9s, converted fwds 14.0s) resid drift 0.0095 no-pos0 0.0154 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.053 kept 0.968 clipped 0.001; down pos0 0.048 kept 0.972 clipped 0.001 | km q pp-win 0.57 sse 0.998/0.994, o pp-win 0.73 sse 0.984/0.981, gate pp-win 0.53 sse 0.999/0.995, down pp-win 0.89 sse 0.905/0.903
+[mem] 2157s 4993 MB at wrapped_func:178 > forward:245 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:96 > embedding_bag:2839
+[mem] 2178s 4101 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:168 > lloyd:133 > assign:130
+[mem] 2198s 4235 MB at no_grad:92 > build:616 > no_grad:158 > fit_group:359 > kmeans:169 > lloyd:135
+[mem] 2218s 4713 MB at no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:225 > onehot:199
+[seq] layer 26 done at 2218s (exact fwd 3.1s, converted fwds 14.5s) resid drift 0.0114 no-pos0 0.0165 | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.042 kept 0.976 clipped 0.001; down pos0 0.033 kept 0.984 clipped 0.000 | km q pp-win 0.55 sse 0.996/0.993, o pp-win 0.79 sse 0.988/0.987, gate pp-win 0.57 sse 0.997/0.994, down pp-win 0.88 sse 0.906/0.904
+[mem] 2238s 4998 MB at wrapped_func:178 > forward:247 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:90 > encode:84
+[mem] 2258s 4083 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:168 > lloyd:133 > assign:130
+[mem] 2278s 4274 MB at build:616 > no_grad:158 > fit_group:359 > kmeans:169 > lloyd:133 > assign:130
+[mem] 2299s 4692 MB at <module>:56 > no_grad:92 > build:616 > no_grad:158 > fit_group:391 > at_mul:231
+[seq] layer 27 done at 2295s (exact fwd 3.1s, converted fwds 10.6s) resid drift nan no-pos0 nan | drift tgt: pair balanced scale a=1 (fixed) (0.2s); o pos0 0.029 kept 0.986 clipped 0.000; down pos0 0.027 kept 0.987 clipped 0.000 | km q pp-win 0.64 sse 0.994/0.992, o pp-win 0.81 sse 0.980/0.978, gate pp-win 0.57 sse 0.995/0.992, down pp-win 0.95 sse 0.639/0.638
+[tgt] target load 0.2s, forward 1.3s, 1024 tok
+[mem] 2319s 4804 MB at _wrapped_call_impl:1787 > _call_impl:1798 > wrapped_func:178 > forward:250 > apply_rotary_pos_emb:161 > rotate_half:136
+[mem] 2339s 4084 MB at _run_code:88 > <module>:56 > no_grad:92 > build:660 > no_grad:158 > pick_temperature:485
+[temp] held-out 1024 tok, final post-norm drift 0.6836, greedy 0.1328, KL(exact||q) 6.202 | agree-exact t=0.6:0.1398 t=0.65:0.1443 t=0.7:0.1488 t=0.75:0.1532 t=0.8:0.1576 t=0.85:0.1618 t=0.9:0.1657 t=0.95:0.1694 t=1.0:0.1730 t=1.05:0.1763 t=1.1:0.1792 t=1.2:0.1835 t=1.35:0.1849 t=1.5:0.1800 | greedy-tgt 0.1172 agree-tgt t=0.6:0.1366 t=0.65:0.1392 t=0.7:0.1415 t=0.75:0.1436 t=0.8:0.1454 t=0.85:0.1471 t=0.9:0.1484 t=0.95:0.1496 t=1.0:0.1504 t=1.05:0.1508 t=1.1:0.1508 t=1.2:0.1493 t=1.35:0.1432 t=1.5:0.1322 -> t=1.05 by target (+0.0004 vs t=1) (50.3s)
+[mem] 2359s 3704 MB at wrapped_func:178 > forward:246 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:91 > encode:86
+[mem] 2379s 4703 MB at wrapped_func:178 > forward:272 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:93 > embedding_bag:2839
+[mem] 2399s 4901 MB at _wrapped_call_impl:1787 > _call_impl:1798 > forward:82 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:93
+[mem] 2419s 5017 MB at _wrapped_call_impl:1787 > _call_impl:1798 > forward:82 > _wrapped_call_impl:1787 > _call_impl:1798 > forward:92
+RESULT {"valid": true, "bytes_frac": 0.1371, "storage_x": 4.0, "val_alpha": 0.2598, "val_greedy": 0.2998, "val_kl": 4.0767, "build_s": 2352, "eval_s": 73, "Ls": [4], "Ks": [16], "bits": [8]}
+EXIT 0

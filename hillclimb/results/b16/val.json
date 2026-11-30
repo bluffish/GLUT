@@ -1,0 +1,1 @@
+{"valid": true, "bytes_frac": 0.1398, "storage_x": 4.0, "val_alpha": 0.2733, "val_greedy": 0.3022, "val_kl": 3.8093, "build_s": 2290, "eval_s": 72, "Ls": [4], "Ks": [16], "bits": [8, 16]}
