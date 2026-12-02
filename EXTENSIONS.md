@@ -4,6 +4,9 @@ Do they make the lookup drafter faster or more accurate? Each one does. The kern
 same machine, the output head is 4.5× faster for 0.1 to 0.4 points of acceptance, and training the
 tables of the last 14 layers adds 5.2 points of acceptance (0.381 to 0.432). Training all 28 layers
 fails. No drafter, lookup or exact, beats the target alone in the PyTorch harness on this model pair.
+With the whole decode loop in C (section 5), the exact drafter reaches 1.12× and the lookup drafter
+1.05× on this pair, and 1.27× and 1.15× against an 8B target. The lookup drafter is behind the exact
+drafter at every target size.
 
 | Change | Before | After | What it costs |
 | --- | --- | --- | --- |
@@ -185,14 +188,91 @@ replaced by zeros still costs 18.6 ms, so the 28 layers of framework work per st
 kernels. A draft step costs 51 ms for the exact drafter, 41 ms for GLUT on the original kernel and 30 ms
 with the new kernel and head.
 
+## 5. Decode loop in C, and larger targets
+
+Does removing the framework cost make speculative decoding a net speedup? Yes. `speed/decode.c` runs
+the whole loop in C for both models: the Qwen3 forward with a key-value cache, the draft steps, the
+verification and the accept/reject sampling. The target alone runs on the same code, so neither side
+pays for PyTorch. The C forward matches the Hugging Face logits to 1e-4 for the 0.6B, 1.7B, 4B and 8B
+models (same top token at every position).
+
+Same machine, 8 threads, prompts of 128 tokens, 128 new tokens per prompt. Every row is at draft
+length 1, which was the best length for every drafter on this target.
+
+| Drafter (target Qwen3-1.7B, 4,096 tokens per row) | ms per token | Speedup over the target alone | Fraction of drafts accepted | ms per draft step |
+| --- | --- | --- | --- | --- |
+| Target alone | 46.0 (two runs: 46.5, 45.5) | | | |
+| Exact, lookup head | 41.1 | 1.12× | 0.66 | 16.8 |
+| Exact, 16-bit head | 42.4 | 1.09× | 0.66 | 19.4 |
+| GLUT, integer kernel, lookup head, trained tables | 43.7 | 1.05× | 0.39 | 9.4 |
+| GLUT, integer kernel, lookup head, untrained | 44.9 | 1.02× | 0.36 | 9.3 |
+| GLUT, integer kernel, 16-bit head, trained tables | 45.4 | 1.01× | 0.38 | 12.0 |
+| 4-bit RTN, 16-bit head | 47.6 | 0.97× | 0.56 | 22.5 |
+| GLUT, new kernel, same tables, 16-bit head | 48.5 | 0.95× | 0.34 | 14.0 |
+| GLUT as converted: original kernel, 16-bit head | 52.7 | 0.87× | 0.36 | 20.2 |
+| 2-bit RTN, 16-bit head (1,024 tokens) | 69.7 | 0.66× | 0.01 | 19.2 |
+
+1. **The framework cost is gone.** A draft step with every projection returning zeros costs 5.9 ms, of
+   which about 4.4 is the 16-bit output head. The same step cost 18.6 ms in PyTorch.
+2. **The lookup drafter clears 1× and trails the exact drafter.** Its draft step is 7.4 ms cheaper (9.4
+   against 16.8), but it yields 1.39 tokens per round against 1.66. It would need about 0.47 of drafts
+   accepted to tie, and it has 0.39.
+3. **All three extensions were needed for the lookup drafter to pass 1×.** As converted it is at 0.87×.
+4. **The measured speedups are below the 1.26× to 1.28× the formula gave in section 4,** for three
+   reasons. The target alone is faster here (46.0 ms against 54.9, see the next point). Verifying two
+   tokens costs 51 ms, 11% more than one. And a C draft step has about 1.5 ms of work outside the
+   kernels.
+5. **Longer drafts are slower on this pair.** At draft length 2 the exact drafter with the lookup head
+   is at 1.03× and the trained lookup drafter at 0.92×.
+
+**The dense kernel had to be fixed first, and that narrows the lookup kernel's lead.** `bf16_fwd` in
+`kernels.c` keeps one running sum per output, so each add waits for the one before it. `bf16_any` in
+`decode.c` keeps several sums. With it the target alone drops from 51.9 to 46.0 ms per token, and
+verifying two tokens drops from 70.6 to 51 ms. With the original dense kernel the exact drafter is at
+0.92×. Subtracting the 5.9 ms zero-projection step from the draft steps above gives the projection
+time per token: 13.5 ms for 16-bit weights on the new dense kernel (15.4 in section 2 on the old one),
+6.1 ms for the integer lookup kernel, 8.1 for the float lookup kernel and 14.3 for the original lookup
+kernel. The integer lookup kernel is therefore 2.2× faster than the best dense kernel, not 2.5×. I did
+not rerun `bench2.py` with the new dense kernel; these are differences of whole-step times.
+
+At 16 threads the target alone takes 26.9 ms. The exact drafter with the lookup head is at 1.11× and
+the trained lookup drafter at 0.97×, because the lookup kernel does not get faster past 8 threads.
+
+### Larger targets
+
+The same drafters against Qwen3-4B and Qwen3-8B, best draft length per cell. Tables and heads are the
+ones built against the 1.7B target; nothing was recalibrated or retrained.
+
+| Target | Target alone, ms per token | Exact, lookup head | GLUT trained, integer kernel, lookup head | 4-bit RTN, 16-bit head |
+| --- | --- | --- | --- | --- |
+| Qwen3-1.7B (4,096 tokens) | 46.0 | 41.1, 1.12× | 43.7, 1.05× | 47.6, 0.97× |
+| Qwen3-4B (3,072 tokens) | 110.1 | 89.1, 1.24× | 97.1, 1.13× | 95.2, 1.16× |
+| Qwen3-8B (2,048 tokens) | 202.6 | 159.1, 1.27× (draft length 2) | 176.2, 1.15× | not run |
+
+1. **A larger target raises every speedup, and the exact drafter gains more.** The gap between exact and
+   lookup grows from 7 points of speedup at 1.7B to 12 at 8B. A cheaper draft step matters less as the
+   target step grows, and acceptance matters more.
+2. **At 4B, 4-bit RTN is ahead of the lookup drafter** (1.16× against 1.13×) even with the slower 16-bit
+   head.
+3. **Acceptance falls with target size for every drafter.** On 64 held-out sequences against 4B and 8B:
+   exact 0.568 and 0.556, 4-bit 0.486 and 0.475, GLUT trained 0.413 and 0.397, GLUT untrained 0.362
+   and 0.349 (intervals ±0.008). Against 1.7B the same four are 0.626, 0.535, 0.432 and 0.381.
+4. **Draft length 2 does not help the lookup drafter at any target.** It gives 0.98× at 4B (1.13× at
+   length 1) and 1.09× at 8B (1.15× at length 1). For the exact drafter at 4B, length 2 gives 1.22×
+   against 1.24× at length 1; at 8B only lengths 2 and 3 were run (1.27× and 1.18×).
+
+Limits: the 4B and 8B target-alone times are one run each, and the two 1.7B baseline runs differed by
+2%. The exact drafter at draft length 1 against 8B was not run. One machine, one prompt set.
+
 ## What this means
 
-- The lookup drafter with all three changes roughly ties the exact drafter with the lookup head (1.28×
-  against 1.26× by kernel times). It does not clearly beat it.
+- Measured end to end in C, the lookup drafter with all three changes is a net speedup (1.05× at 1.7B,
+  1.15× at 8B) and is behind the exact drafter with the lookup head at every target size (1.12×,
+  1.27×). By kernel times alone the two looked tied.
 - The lookup output head helps every drafter and needs no retraining.
-- The pair is the limit. The target is only 2.8× the drafter, so a draft step costs a third of a target
-  step before any framework cost. A larger target or a C decode loop would change the result more than
-  further kernel work.
+- Acceptance is now the limit for the lookup drafter. At 1.7B it needs about 0.47 of drafts accepted to
+  tie the exact drafter and has 0.39. A larger target makes this worse, because the saving per draft
+  step is fixed while each rejected draft wastes a longer target step.
 - More calibration data is still the largest lever on acceptance: 60 to 572 sequences is +14.5 points
   on the base weights, against +5.2 for training.
 
@@ -210,8 +290,13 @@ THREADS=8 python speed/bench2.py                    # per-token kernel times
 THREADS=8 TT=8 python speed/e2e2.py --drafter lut2 --mode int --lut runs/tail14/lut.pt \
     --head pq:runs/vocab/head_tail14_L2.pt --k 1024 --gamma 1 2
 python qat/gen_check.py out.json exact runs/base572p2.pt runs/tail14/lut.pt   # acceptance on target samples
+THREADS=8 python speed/e2e_c.py --drafter none --check                         # C loop: target alone
+THREADS=8 python speed/e2e_c.py --target Qwen/Qwen3-4B --drafter lut2 --mode int --lut runs/tail14/lut.pt \
+    --head pq:runs/vocab/head_tail14_L2.pt --gamma 1 2                         # C loop: speculative, any Qwen3 target
+python speed/alpha_targets.py --target Qwen/Qwen3-4B --n 64 --out runs/alpha_4B.json   # acceptance against a larger target
 ```
 
 New files: `xlib.py`, `xbuild.py`, `vocab/` (head), `qat/` (training, scoring), `speed/kernels2.c`,
-`speed/fast2.py`, `speed/bench2.py`, `speed/e2e2.py`, `speed/test2.py`. Result files, logs and
-per-sequence acceptance are in `results/ext/`.
+`speed/fast2.py`, `speed/bench2.py`, `speed/e2e2.py`, `speed/test2.py`, `speed/decode.c`,
+`speed/cdec.py`, `speed/e2e_c.py`, `speed/alpha_targets.py`. Result files, logs and per-sequence
+acceptance are in `results/ext/`; the C-loop runs are in `results/ext/e2e_c/`.

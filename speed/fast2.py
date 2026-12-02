@@ -86,9 +86,12 @@ class FastLUT2(nn.Module):
         self.codes1 = torch.empty(1, self.C, dtype=torch.int32)
 
     def __del__(self):
-        if getattr(self, "owned", False) and getattr(self, "tq", None) and _lib2 is not None:
-            _lib2.huge_free(self.tq)
-            self.tq = None
+        try:
+            if getattr(self, "owned", False) and getattr(self, "tq", None) and _lib2 is not None:
+                _lib2.huge_free(self.tq)
+                self.tq = None
+        except Exception:      # interpreter shutdown: torch's module machinery may already be gone
+            pass
 
     def forward(self, x):
         sh = x.shape

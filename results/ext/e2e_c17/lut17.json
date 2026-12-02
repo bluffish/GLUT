@@ -1,0 +1,14 @@
+{
+ "out": "runs/lut17.pt",
+ "n_more": 512,
+ "pow2": true,
+ "build_s": 5178,
+ "bytes_frac": 0.1318,
+ "peak_rss_gb": 46.2,
+ "val_alpha": 0.437,
+ "val_greedy": 0.4165,
+ "val_kl_target": 2.7118,
+ "test_alpha": 0.4632,
+ "test_greedy": 0.4475,
+ "test_kl_target": 2.3786
+}
