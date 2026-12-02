@@ -141,3 +141,49 @@ ax.text(0.5, -0.20, "For scale: one target token alone takes 80.7 ms", transform
         color=INK2, ha="center", va="top")
 fig.tight_layout()
 save(fig, "draft_step_slide.png")
+
+
+# ---------------------------------------------------------------- 2b. acceptance vs draft cost, with 2-bit
+# Same model and data as tradeoff_slide.png (EXTENSIONS.md section 4: kernel times at 8 threads, 128 held-out sequences,
+# target Qwen3-1.7B at 54.9 ms per token). 2-bit: GPTQ g128, kernel 15.0 ms (kernels2_t8.json draft_q2_N1) + 16-bit head
+# 4.38 ms = 19.4 ms; acceptance 0.066 is the README test set (16 sequences), not the 128-sequence set.
+fig, ax = plt.subplots(figsize=(7.0, 6.2))
+T, A = np.meshgrid(np.linspace(2, 24, 240), np.linspace(0.0, 0.70, 300))
+S = np.vectorize(speedup)(T, A)
+lv = [0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5]
+cs = ax.contour(T, A, S, levels=lv, colors="#cfcfcf", linewidths=1.2)
+man = []
+for L in lv:                      # place each label where its line crosses x = 22 ms, else near the left edge
+    col = S[:, np.argmin(abs(T[0] - 22))]
+    a22 = np.interp(L, col, A[:, 0]) if col.min() < L < col.max() else None
+    if L in (0.9, 1.0, 1.1):      # their right-edge spots sit on the 4-bit and GLUT-before labels
+        col = S[:, np.argmin(abs(T[0] - 12))]; man.append((12, np.interp(L, col, A[:, 0])))
+    elif a22 is not None and 0.02 < a22 < 0.68:
+        man.append((22, a22))
+    else:
+        col = S[:, np.argmin(abs(T[0] - 3.3))]; man.append((3.3, np.interp(L, col, A[:, 0])))
+ax.clabel(cs, fmt=lambda v: f"{v:.1f}×", fontsize=11.5, colors=INK2, inline_spacing=4, manual=man)
+pts = [  # label, ms per draft token, acceptance, colour, label offset, ha
+    ("Exact", 19.8, 0.626, GREY, (0.0, 0.022), "center"),
+    ("4-bit", 19.5, 0.535, GREY, (0.6, 0.0), "left"),
+    ("2-bit", 19.4, 0.066, GREY, (0.6, 0.0), "left"),
+    ("GLUT before", 17.2, 0.386, DARK, (0.6, -0.006), "left"),
+    ("GLUT now", 7.1, 0.428, BLUE, (0.0, 0.022), "center"),
+]
+ax.annotate("", xy=(7.7, 0.4255), xytext=(16.6, 0.3885),
+            arrowprops=dict(arrowstyle="-|>", color=BLUE, lw=2.2, mutation_scale=18))
+for lab, t, a, c, (dx, dy), ha in pts:
+    ax.scatter([t], [a], s=150, color=c, edgecolor="white", linewidth=2, zorder=3)
+    ax.text(t + dx, a + dy, lab, ha=ha, va="bottom" if dy > 0 else "center", fontsize=13.5, color=INK,
+            fontweight="bold" if c == BLUE else "normal", linespacing=1.1, zorder=4,
+            bbox=dict(fc="white", ec="none", pad=1.2, alpha=0.9))
+ax.set_xlim(2, 24); ax.set_ylim(0.0, 0.70); ax.set_xticks([5, 10, 15, 20]); ax.set_yticks([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7])
+ax.set_xlabel("Draft time per token, ms (lower is faster)", fontsize=13.5, color=INK)
+ax.set_ylabel("Acceptance rate α", fontsize=13.5, color=INK)
+ax.tick_params(labelsize=12.5, colors=INK2, length=3)
+clean(ax, keep=("bottom", "left"))
+ax.set_title("Acceptance vs draft cost", fontsize=15.5, pad=8)
+ax.text(0.5, -0.15, "Grey lines: projected speedup over the target alone", transform=ax.transAxes,
+        fontsize=12, color=INK2, ha="center", va="top")
+fig.tight_layout()
+save(fig, "tradeoff_2bit_slide.png")
