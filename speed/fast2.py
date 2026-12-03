@@ -88,7 +88,7 @@ class FastLUT2(nn.Module):
     def __del__(self):
         if getattr(self, "owned", False) and getattr(self, "tq", None) and _lib2 is not None:
             _lib2.huge_free(self.tq)
-            self.tq = None
+            self.__dict__["tq"] = None      # not nn.Module.__setattr__, which fails at interpreter shutdown
 
     def forward(self, x):
         sh = x.shape

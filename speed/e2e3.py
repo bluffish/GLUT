@@ -25,10 +25,14 @@ ap.add_argument("--prompts", default="testbig")
 ap.add_argument("--check", action="store_true")
 ap.add_argument("--out", default="speed/e2e3.jsonl")
 ap.add_argument("--tag", default="")
-a = ap.parse_args()
-torch.manual_seed(0)
-torch.set_num_threads(int(os.environ.get("TT", "8")))
 PROMPT = 128
+
+
+def sample(p):
+    """One draw from the probabilities p (1-D, need not sum to 1) by inverse CDF. Same distribution as
+    torch.multinomial(p, 1), which takes ~4 ms over the 152k-token vocabulary on CPU; this takes microseconds."""
+    c = p.cumsum(0)
+    return min(int(torch.searchsorted(c, torch.rand(()) * c[-1], right=True)), p.numel() - 1)
 
 
 def load_drafter(spec):
@@ -60,6 +64,23 @@ class Draft:
             return torch.zeros(self.V).index_copy_(0, idx, lg.softmax(-1))
         return self.f.forward(toks).softmax(-1)
 
+    def step(self, toks):
+        """Sample the next draft token: (token, its probability, the proposal). With the lookup head the
+        proposal stays a shortlist (ids, probs) and is spread over the vocabulary only if needed (dense)."""
+        if self.f.pq:
+            idx, lg = self.f.forward(toks)
+            p = lg.softmax(-1)
+            j = sample(p)
+            return int(idx[j]), float(p[j]), (idx, p)
+        q = self.f.forward(toks).softmax(-1)
+        x = sample(q)
+        return x, float(q[x]), q
+
+    def dense(self, q):
+        if isinstance(q, tuple):
+            return torch.zeros(self.V).index_copy_(0, q[0], q[1])
+        return q
+
 
 @torch.no_grad()
 def autoregressive(T, prompt, n):
@@ -67,7 +88,7 @@ def autoregressive(T, prompt, n):
     t = time.perf_counter()
     while len(seq) < len(prompt) + n:
         p = T.forward(seq[-1:]).softmax(-1)
-        seq.append(torch.multinomial(p, 1).item())
+        seq.append(sample(p))
     return time.perf_counter() - t
 
 
@@ -80,24 +101,24 @@ def speculative(T, D, prompt, n, gamma):
     t0 = time.perf_counter()
     while len(seq) < S0 + n:
         t = time.perf_counter()
-        pend = seq[D.f.len:]; xs, qs = [], []
+        pend = seq[D.f.len:]; xs, qx, qs = [], [], []
         for _ in range(gamma):
-            q = D.q(pend)
-            x = torch.multinomial(q, 1).item(); xs.append(x); qs.append(q); pend = [x]
+            x, px, q = D.step(pend)
+            xs.append(x); qx.append(px); qs.append(q); pend = [x]
         td += time.perf_counter() - t; t = time.perf_counter()
         ps = T.forward(seq[T.len:] + xs, all=True)[-(gamma + 1):].softmax(-1)
         tt += time.perf_counter() - t
         k = 0
         while k < gamma:
             x = xs[k]
-            if torch.rand(()) < (ps[k, x] / qs[k][x]).clamp(max=1):
+            if torch.rand(()).item() < min(1.0, ps[k, x].item() / qx[k]):
                 k += 1
             else:
                 break
         if k < gamma:
-            r = (ps[k] - qs[k]).clamp(min=0); y = torch.multinomial(r / r.sum(), 1).item()
+            r = (ps[k] - D.dense(qs[k])).clamp(min=0); y = sample(r)
         else:
-            y = torch.multinomial(ps[gamma], 1).item()
+            y = sample(ps[gamma])
         seq += xs[:k] + [y]; rounds += 1; acc += k
         T.crop(len(seq) - 1); D.f.crop(len(seq) - 1)
     return time.perf_counter() - t0, len(seq) - S0, rounds, acc, td, tt
@@ -139,6 +160,9 @@ def check(target, T, dmodel, D, ids, n_new=64):
 
 
 if __name__ == "__main__":
+    a = ap.parse_args()
+    torch.manual_seed(0)
+    torch.set_num_threads(int(os.environ.get("TT", "8")))
     ids = xlib.load_ids(a.prompts)
     prompts = [ids[i, :PROMPT] for i in range(a.np)]
     t0 = time.time()

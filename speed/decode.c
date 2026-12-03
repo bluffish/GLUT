@@ -92,6 +92,7 @@ typedef struct {
     const float *s, *r;  // lut2f
     const float *bias;
     int32_t *codes;      // [NMAX][C], set by dec_init
+    const int8_t *Tb;    // lut2 tables in 64-column blocks [m/64][C][K][64], chunks in ord order (NULL: use Tq)
 } proj_t;
 
 typedef struct {
@@ -116,6 +117,24 @@ typedef struct {
     float *x, *xn, *q, *k, *v, *att, *o, *g, *u;
     uint16_t *score; uint8_t *lut8;
 } model_t;
+
+// Wall time per stage, summed over calls (dec_prof / dec_prof_reset): 0 lookup projections, 1 bf16 projections,
+// 2 attention, 3 norms, RoPE, KV copy, residuals and SiLU, 4 output head, 5 whole dec_forward, 6 calls.
+static double g_prof[8];
+#define TIC double t_ = omp_get_wtime()
+#define TOC(i) g_prof[i] += omp_get_wtime() - t_
+void dec_prof(double *out) { memcpy(out, g_prof, sizeof g_prof); }
+void dec_prof_reset(void) { memset(g_prof, 0, sizeof g_prof); }
+// Cost of one empty parallel region (fork + join) with the current thread count, in seconds.
+double dec_omp_overhead(int reps) {
+    volatile int sink = 0;
+    double t = omp_get_wtime();
+    for (int r = 0; r < reps; r++) {
+        #pragma omp parallel
+        { if (omp_get_thread_num() == 0) sink++; }
+    }
+    return (omp_get_wtime() - t) / reps;
+}
 
 static void *al(size_t n) { void *p = aligned_alloc(64, (n + 63) / 64 * 64); memset(p, 0, (n + 63) / 64 * 64); return p; }
 
@@ -172,13 +191,15 @@ static void rmsnorm(const float *x, const float *w, float *y, int n, float eps) 
 }
 
 static void proj(const proj_t *p, const float *x, int N, float *y) {
-    if (p->kind == 0) { mm_bf16(x, N, p->d, p->m, p->W, y); return; }
+    TIC;
+    if (p->kind == 0) { mm_bf16(x, N, p->d, p->m, p->W, y); TOC(1); return; }
     int32_t *codes = p->codes;
     int enc = !p->share;
     if (p->kind == 1)
         lut2_fwd(x, N, p->C, p->K, p->L, p->m, p->Pt, p->Pn, p->Tq, p->ord, p->sh, p->scale, p->bias, y, codes, enc, p->pf);
     else
         lut2f_fwd(x, N, p->C, p->K, p->L, p->m, p->Pt, p->Pn, p->Tq, p->s, p->r, p->bias, y, codes, enc, p->pf);
+    TOC(0);
 }
 
 // q/k head norm, then RoPE (rotate_half form), for N tokens starting at position pos0
@@ -198,13 +219,133 @@ static void qk_rope(float *t, int N, int nh, int hd, const float *w, float eps, 
     }
 }
 
+
+// ---- Lookup projections split by output columns (kind 1 with Tb) ----
+// A work item is one block of 64 output columns: for every input chunk (in ord order, so equal shifts are
+// adjacent) it reads the one 64-byte line its code selects, sums in int16 per shift group, and writes the
+// finished columns, so no thread-partial sums and no serial merge. All projections that read the same input
+// run in one parallel region: encode (each distinct encoder once), one barrier, then all their blocks.
+#define CB 64
+#define LPF 16           // prefetch distance in chunks
+#ifdef __AVX512BW__
+static inline void blk_sum(const proj_t *p, int b, const int32_t *cd, __m512i a32[4]) {
+    const int C = p->C, K = p->K;
+    const int8_t *T = p->Tb + (size_t)b * C * K * CB;
+    const int32_t *ord = p->ord, *sh = p->sh;
+    __m512i h0 = _mm512_setzero_si512(), h1 = _mm512_setzero_si512();
+    for (int q = 0; q < 4; q++) a32[q] = _mm512_setzero_si512();
+    int s = sh[ord[0]], cnt = 0;
+    for (int i = 0; i < C; i++) {
+        int si = sh[ord[i]];
+        if (si != s || cnt == 255) {
+            __m128i sc = _mm_cvtsi32_si128(s);
+            a32[0] = _mm512_add_epi32(a32[0], _mm512_sll_epi32(_mm512_cvtepi16_epi32(_mm512_castsi512_si256(h0)), sc));
+            a32[1] = _mm512_add_epi32(a32[1], _mm512_sll_epi32(_mm512_cvtepi16_epi32(_mm512_extracti64x4_epi64(h0, 1)), sc));
+            a32[2] = _mm512_add_epi32(a32[2], _mm512_sll_epi32(_mm512_cvtepi16_epi32(_mm512_castsi512_si256(h1)), sc));
+            a32[3] = _mm512_add_epi32(a32[3], _mm512_sll_epi32(_mm512_cvtepi16_epi32(_mm512_extracti64x4_epi64(h1, 1)), sc));
+            h0 = h1 = _mm512_setzero_si512(); s = si; cnt = 0;
+        }
+        if (i + LPF < C) _mm_prefetch((const char *)(T + ((size_t)(i + LPF) * K + cd[ord[i + LPF]]) * CB), _MM_HINT_T0);
+        __m512i r = _mm512_load_si512((const void *)(T + ((size_t)i * K + cd[ord[i]]) * CB));
+        h0 = _mm512_add_epi16(h0, _mm512_cvtepi8_epi16(_mm512_castsi512_si256(r)));
+        h1 = _mm512_add_epi16(h1, _mm512_cvtepi8_epi16(_mm512_extracti64x4_epi64(r, 1)));
+        cnt++;
+    }
+    __m128i sc = _mm_cvtsi32_si128(s);
+    a32[0] = _mm512_add_epi32(a32[0], _mm512_sll_epi32(_mm512_cvtepi16_epi32(_mm512_castsi512_si256(h0)), sc));
+    a32[1] = _mm512_add_epi32(a32[1], _mm512_sll_epi32(_mm512_cvtepi16_epi32(_mm512_extracti64x4_epi64(h0, 1)), sc));
+    a32[2] = _mm512_add_epi32(a32[2], _mm512_sll_epi32(_mm512_cvtepi16_epi32(_mm512_castsi512_si256(h1)), sc));
+    a32[3] = _mm512_add_epi32(a32[3], _mm512_sll_epi32(_mm512_cvtepi16_epi32(_mm512_extracti64x4_epi64(h1, 1)), sc));
+}
+// 64 finished outputs of block b: v = a32 * scale + bias
+static inline void blk_out(const proj_t *p, int b, const __m512i a32[4], float *v) {
+    for (int q = 0; q < 4; q++) {
+        int j = b * CB + q * 16;
+        __m512 f = _mm512_mul_ps(_mm512_cvtepi32_ps(a32[q]), _mm512_loadu_ps(p->scale + j));
+        if (p->bias) f = _mm512_add_ps(f, _mm512_loadu_ps(p->bias + j));
+        _mm512_storeu_ps(v + q * 16, f);
+    }
+}
+static int lut_ok(const proj_t *p) { return p->kind == 1 && p->Tb && p->m % CB == 0; }
+#else
+static int lut_ok(const proj_t *p) { (void)p; return 0; }
+#endif
+
+static void encode(const proj_t *p, const float *x, int N) {
+    const int C = p->C, K = p->K, L = p->L;
+    #pragma omp for schedule(static) nowait
+    for (int c = 0; c < C; c++)
+        for (int n = 0; n < N; n++) {
+            const float *xc = x + (size_t)n * C * L + (size_t)c * L, *pt = p->Pt + (size_t)c * L * K;
+            float dd[64];
+            for (int k = 0; k < K; k++) dd[k] = p->Pn[(size_t)c * K + k];
+            for (int l = 0; l < L; l++) {
+                float xl = xc[l];
+                #pragma omp simd
+                for (int k = 0; k < K; k++) dd[k] += xl * pt[l * K + k];
+            }
+            int bk = 0; float best = dd[0];
+            for (int k = 1; k < K; k++) if (dd[k] < best) { best = dd[k]; bk = k; }
+            p->codes[(size_t)n * C + c] = bk;
+        }
+}
+
+// mode 0: y[j] = W x for each projection (np of them, outputs ys[j], row stride m_j)
+// mode 1 (gate/up, np = 2): ys[0] = silu(gate) * up
+// mode 2 (np = 1): ys[0] += W x   (residual)
+static void lut_group(const proj_t *const *ps, int np, const float *x, int N, float *const *ys, int mode) {
+#ifdef __AVX512BW__
+    int off[8], nbt = 0;
+    for (int j = 0; j < np; j++) { off[j] = nbt; nbt += ps[j]->m / CB; }
+    if (mode == 1) nbt = ps[0]->m / CB;
+    #pragma omp parallel
+    {
+        for (int j = 0; j < np; j++) if (!ps[j]->share) encode(ps[j], x, N);
+        #pragma omp barrier
+        #pragma omp for schedule(static)
+        for (int bi = 0; bi < nbt; bi++) {
+            int j = 0;
+            while (mode != 1 && j + 1 < np && bi >= off[j + 1]) j++;
+            const proj_t *p = ps[j];
+            int b = bi - off[j], m = p->m;
+            for (int n = 0; n < N; n++) {
+                __m512i a[4]; float v[CB] __attribute__((aligned(64)));
+                blk_sum(p, b, p->codes + (size_t)n * p->C, a);
+                blk_out(p, b, a, v);
+                float *y = ys[j] + (size_t)n * m + (size_t)b * CB;
+                if (mode == 0) memcpy(y, v, sizeof v);
+                else if (mode == 2) for (int i = 0; i < CB; i++) y[i] += v[i];
+                else {
+                    __m512i a2[4]; float u[CB] __attribute__((aligned(64)));
+                    blk_sum(ps[1], b, ps[1]->codes + (size_t)n * ps[1]->C, a2);
+                    blk_out(ps[1], b, a2, u);
+                    for (int i = 0; i < CB; i++) y[i] = v[i] / (1.0f + expf(-v[i])) * u[i];
+                }
+            }
+        }
+    }
+#else
+    (void)ps; (void)np; (void)x; (void)N; (void)ys; (void)mode;
+#endif
+}
+
 static void layer_fwd(model_t *M, int li, int N, int pos0) {
     layer_t *Ly = &M->layers[li];
     int d = M->d, hd = M->hd, nh = M->nh, nkv = M->nkv, ff = M->ff;
-    for (int n = 0; n < N; n++) rmsnorm(M->x + (size_t)n * d, Ly->in_ln, M->xn + (size_t)n * d, d, M->eps);
-    proj(&Ly->p[0], M->xn, N, M->q);
-    proj(&Ly->p[1], M->xn, N, M->k);
-    proj(&Ly->p[2], M->xn, N, M->v);
+    { TIC; for (int n = 0; n < N; n++) rmsnorm(M->x + (size_t)n * d, Ly->in_ln, M->xn + (size_t)n * d, d, M->eps); TOC(3); }
+    const proj_t *P = Ly->p;
+    int fast = lut_ok(&P[0]) && lut_ok(&P[1]) && lut_ok(&P[2]) && lut_ok(&P[3]) && lut_ok(&P[4]) && lut_ok(&P[5]) && lut_ok(&P[6]);
+    if (fast) {
+        TIC;
+        const proj_t *g[3] = {&P[0], &P[1], &P[2]}; float *y[3] = {M->q, M->k, M->v};
+        lut_group(g, 3, M->xn, N, y, 0);
+        TOC(0);
+    } else {
+        proj(&Ly->p[0], M->xn, N, M->q);
+        proj(&Ly->p[1], M->xn, N, M->k);
+        proj(&Ly->p[2], M->xn, N, M->v);
+    }
+    TIC;
     qk_rope(M->q, N, nh, hd, Ly->q_norm, M->eps, M->cosb, M->sinb, pos0);
     qk_rope(M->k, N, nkv, hd, Ly->k_norm, M->eps, M->cosb, M->sinb, pos0);
     size_t lay = (size_t)li * nkv * M->maxlen * hd;
@@ -214,8 +355,10 @@ static void layer_fwd(model_t *M, int li, int N, int pos0) {
             memcpy(M->kc + at, M->k + ((size_t)n * nkv + g) * hd, hd * 4);
             memcpy(M->vc + at, M->v + ((size_t)n * nkv + g) * hd, hd * 4);
         }
+    TOC(3);
     float scl = 1.0f / sqrtf((float)hd);
     int grp = nh / nkv;
+    t_ = omp_get_wtime();
     #pragma omp parallel for collapse(2) schedule(static)
     for (int n = 0; n < N; n++)
         for (int h = 0; h < nh; h++) {
@@ -243,14 +386,28 @@ static void layer_fwd(model_t *M, int li, int N, int pos0) {
             float id = 1.0f / den;
             for (int i = 0; i < hd; i++) out[i] = acc[i] * id;
         }
+    TOC(2);
+    if (fast) {
+        { TIC; const proj_t *g[1] = {&P[3]}; float *y[1] = {M->x}; lut_group(g, 1, M->att, N, y, 2); TOC(0); }
+        { TIC; for (int n = 0; n < N; n++) rmsnorm(M->x + (size_t)n * d, Ly->post_ln, M->xn + (size_t)n * d, d, M->eps); TOC(3); }
+        { TIC; const proj_t *g[2] = {&P[4], &P[5]}; float *y[1] = {M->g}; lut_group(g, 2, M->xn, N, y, 1); TOC(0); }
+        { TIC; const proj_t *g[1] = {&P[6]}; float *y[1] = {M->x}; lut_group(g, 1, M->g, N, y, 2); TOC(0); }
+        return;
+    }
     proj(&Ly->p[3], M->att, N, M->o);
+    t_ = omp_get_wtime();
     for (size_t i = 0; i < (size_t)N * d; i++) M->x[i] += M->o[i];
     for (int n = 0; n < N; n++) rmsnorm(M->x + (size_t)n * d, Ly->post_ln, M->xn + (size_t)n * d, d, M->eps);
+    TOC(3);
     proj(&Ly->p[4], M->xn, N, M->g);
     proj(&Ly->p[5], M->xn, N, M->u);
+    t_ = omp_get_wtime();
     for (size_t i = 0; i < (size_t)N * ff; i++) { float a = M->g[i]; M->g[i] = a / (1.0f + expf(-a)) * M->u[i]; }
+    TOC(3);
     proj(&Ly->p[6], M->g, N, M->o);
+    t_ = omp_get_wtime();
     for (size_t i = 0; i < (size_t)N * d; i++) M->x[i] += M->o[i];
+    TOC(3);
 }
 
 // Run tok[0..N) at positions len..len+N-1 and append them to the cache.
@@ -258,6 +415,7 @@ static void layer_fwd(model_t *M, int li, int N, int pos0) {
 // pq head: shortlist of the last token, idx[k] and logits[k]; returns its length.
 int dec_forward(model_t *M, const int32_t *tok, int N, int all, float *logits, int32_t *idx) {
     if (M->len + N > M->maxlen) return -1;
+    double t0 = omp_get_wtime();
     int d = M->d, ret = M->V;
     for (int c0 = 0; c0 < N; c0 += NMAX) {
         int n = N - c0 < NMAX ? N - c0 : NMAX, pos0 = M->len;
@@ -272,6 +430,7 @@ int dec_forward(model_t *M, const int32_t *tok, int N, int all, float *logits, i
         if (!all && !last) continue;
         int r0 = all ? 0 : n - 1, nr = all ? n : 1;
         for (int i = r0; i < n; i++) rmsnorm(M->x + (size_t)i * d, M->norm, M->xn + (size_t)(i - r0) * d, d, M->eps);
+        TIC;
         if (M->pq) {
             ret = pqhead_fwd(M->xn + (size_t)(nr - 1) * d, M->V, d, M->pq_C, M->pq_L, M->pq_P, M->pq_scale,
                              M->pq_codes, M->head, M->pq_k, idx, logits, M->score, M->lut8);
@@ -279,6 +438,8 @@ int dec_forward(model_t *M, const int32_t *tok, int N, int all, float *logits, i
             float *out = logits + (all ? (size_t)c0 * M->V : 0);
             mm_bf16(M->xn, nr, d, M->V, M->head, out);
         }
+        TOC(4);
     }
+    g_prof[5] += omp_get_wtime() - t0; g_prof[6] += 1;
     return ret;
 }

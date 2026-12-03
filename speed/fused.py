@@ -23,7 +23,7 @@ _lib.set_threads2(int(os.environ.get("THREADS", "8")))
 
 class _Proj(ctypes.Structure):
     _fields_ = [(k, ci) for k in ("kind", "d", "m", "C", "K", "L", "share", "pf")] + \
-               [(k, vp) for k in ("W", "Pt", "Pn", "Tq", "ord", "sh", "scale", "s", "r", "bias", "codes")]
+               [(k, vp) for k in ("W", "Pt", "Pn", "Tq", "ord", "sh", "scale", "s", "r", "bias", "codes", "Tb")]
 
 
 class _Layer(ctypes.Structure):
@@ -39,9 +39,27 @@ class _Model(ctypes.Structure):
 
 _lib.dec_init.argtypes = [vp]
 _lib.dec_free.argtypes = [vp]
+_lib.huge_free.argtypes = [vp]
 _lib.dec_set_len.argtypes = [vp, ci]
 _lib.dec_forward.argtypes = [vp, vp, ci, ci, vp, vp]
 _lib.dec_forward.restype = ci
+_lib.dec_prof.argtypes = [vp]
+_lib.dec_omp_overhead.argtypes = [ci]
+_lib.dec_omp_overhead.restype = ctypes.c_double
+PROF = ("lut", "bf16", "attn", "misc", "head", "total", "calls")
+
+
+def prof(reset=False):
+    """Per-stage seconds summed over dec_forward calls since the last reset (see decode.c)."""
+    b = (ctypes.c_double * 8)()
+    _lib.dec_prof(b)
+    if reset:
+        _lib.dec_prof_reset()
+    return dict(zip(PROF, b))
+
+
+def set_threads(n):
+    _lib.set_threads2(int(n))
 
 NAMES = ("self_attn.q_proj", "self_attn.k_proj", "self_attn.v_proj", "self_attn.o_proj", "mlp.gate_proj", "mlp.up_proj", "mlp.down_proj")
 
@@ -60,10 +78,22 @@ def _pow2(mod):
     return bool((e - e.round()).abs().max() < 1e-3 and e.round().max() <= 12)
 
 
+def _blocked(mod, ord):
+    """Tables [C][K][m] -> 64-column blocks [m/64][C][K][64] with chunks in ord order, in huge pages."""
+    T = mod.Tq.contiguous()
+    C, K, m = T.shape
+    Tb = T[ord.long()].view(C, K, m // 64, 64).permute(2, 0, 1, 3).contiguous()
+    return fast2._huge(Tb)
+
+
+# GLUT_LUTCOL=0 keeps the original lookup kernel (lut2_fwd: rows split by input chunk, then a serial merge)
+LUTCOL = os.environ.get("GLUT_LUTCOL", "1") != "0"
+
+
 class FusedQwen3:
     def __init__(self, model, head=None, k=1024, maxlen=1024, pf=4):
         cfg = model.config
-        self.keep = []
+        self.keep, self.huge = [], []
         self.V, self.d, self.k = cfg.vocab_size, cfg.hidden_size, k
         layers = (_Layer * cfg.num_hidden_layers)()
         kinds = set()
@@ -88,6 +118,8 @@ class FusedQwen3:
                     P.share = int(prev is not None and prev.enc is f.enc and prev.mode == mode)
                     if mode == "int":
                         P.Pt, P.Pn, P.Tq, P.ord, P.sh, P.scale, P.bias = f.ptrs
+                        if LUTCOL and mod.m % 64 == 0:
+                            P.Tb = _blocked(mod, f.ord); self.huge.append(P.Tb)
                     else:
                         P.Pt, P.Pn, P.Tq, P.s, P.r, P.bias = f.ptrs
                     prev = f
@@ -118,9 +150,14 @@ class FusedQwen3:
         self.tok = torch.empty(4096, dtype=torch.int32)
 
     def __del__(self):
+        if _lib is None or not hasattr(_lib, "dec_free"):     # interpreter shutdown
+            return
         if getattr(self, "M", None) is not None:
             _lib.dec_free(ctypes.byref(self.M))
             self.M = None
+        for p in getattr(self, "huge", []):
+            _lib.huge_free(p)
+        self.huge = []
 
     @property
     def len(self):

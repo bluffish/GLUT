@@ -33,6 +33,7 @@ Runs read their options from `runs/<TAG>/hp.json` (`hp/` has the ones used); `dr
 | `build.sbatch` | Build the CPU kernels |
 | `time.sbatch`, `e2e8.sbatch` | Wall-clock speculative sampling on CPU (`speed/e2e2.py`, PyTorch models), 8 threads |
 | `fe2e.sbatch` | The same with the fused C decoder (`speed/e2e3.py`, `speed/decode.c`) on a whole node, configurations interleaved over `ROUNDS` rounds |
+| `prof.sbatch`, `prof2.sbatch` | Where a draft step's time goes (`speed/prof.py`), 1–16 threads; `prof2` compares the old and column-split lookup kernels (`GLUT_LUTCOL=0`) and reruns the end-to-end timing |
 
 On Sapphire Rapids nodes with an old assembler, build with `bash speed/build.sh -mno-avx512fp16`
 (gcc 13 emits `vmovw`, which binutils there rejects).
