@@ -4,6 +4,7 @@ is lookup-only and within budget, and save lut.pt.
 Usage: build_lut.py DRAFTER.py OUTDIR   ->  prints 'CONVERT {json}'
 POW2=1 quantizes every int8 table with power-of-two steps as it is installed (the format of the integer
 kernel, speed/kernels2.c lut2_fwd), so that later layers are calibrated on it, as xbuild.py does.
+BASE=1 converts the released weights of lib.DRAFT (GLUT_DRAFT) instead of d_j0.
 """
 import sys, os, json, time, hashlib, importlib.util, torch, torch.nn as nn
 R = os.environ.get("GLUT_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, f"{R}/joint"); sys.path.insert(0, R)
@@ -16,12 +17,15 @@ ART, OUT = sys.argv[1], sys.argv[2]; os.makedirs(OUT, exist_ok=True); t0 = time.
 BUILD_LIMIT = int(os.environ.get("BUILD_LIMIT", "3600"))
 def fail(msg): print("CONVERT", json.dumps({"valid": False, "reason": msg}), flush=True); sys.exit(0)
 
-ck = torch.load(f"{R}/joint/runs/d_j0/ckpt.pt", map_location="cpu"); dft = ck["drafter"]
-rank = next((v.shape[0] for n, v in dft.items() if n.endswith(".A")), 0)
-model = load_dense(rank); nm = dict(model.named_parameters())
-with torch.no_grad():
-    for n, v in dft.items(): nm[n].copy_(v)
-merge_dense(model); del ck, dft
+if os.environ.get("BASE") == "1":     # the released weights of lib.DRAFT (GLUT_DRAFT), e.g. Qwen/Qwen3-1.7B
+    model = load_dense(0)
+else:
+    ck = torch.load(f"{R}/joint/runs/d_j0/ckpt.pt", map_location="cpu"); dft = ck["drafter"]
+    rank = next((v.shape[0] for n, v in dft.items() if n.endswith(".A")), 0)
+    model = load_dense(rank); nm = dict(model.named_parameters())
+    with torch.no_grad():
+        for n, v in dft.items(): nm[n].copy_(v)
+    merge_dense(model); del ck, dft
 for p in model.parameters(): p.requires_grad_(False)
 
 projs = lib.projections(model); names = list(projs)
