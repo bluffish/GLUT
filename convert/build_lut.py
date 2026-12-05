@@ -15,6 +15,7 @@ SEED = int(os.environ.get("SEED", "0")); torch.manual_seed(SEED)
 torch.set_num_threads(int(os.environ.get("THREADS", "8")))
 ART, OUT = sys.argv[1], sys.argv[2]; os.makedirs(OUT, exist_ok=True); t0 = time.time()
 BUILD_LIMIT = int(os.environ.get("BUILD_LIMIT", "3600"))
+NOLIMIT = os.environ.get("NOLIMIT") == "1"   # skip the course's byte-budget and storage checks (table-shape sweeps)
 def fail(msg): print("CONVERT", json.dumps({"valid": False, "reason": msg}), flush=True); sys.exit(0)
 
 if os.environ.get("BASE") == "1":     # the released weights of lib.DRAFT (GLUT_DRAFT), e.g. Qwen/Qwen3-1.7B
@@ -71,8 +72,8 @@ if ch: fail(f"non-norm parameters changed: {ch[:3]}")
 luts = [model.get_submodule(n) for n in names]
 bytes_frac = sum(m.bytes_per_token() for m in luts) / fp16
 storage = sum(m.storage_entries() for m in luts) / wcount
-if storage > lib.STORAGE_CAP + 1e-9: fail(f"storage {storage:.2f}x > cap {lib.STORAGE_CAP}")
-if bytes_frac > lib.BUDGET + 1e-9: fail(f"over budget: bytes_frac {bytes_frac:.4f} > {lib.BUDGET}")
+if not NOLIMIT and storage > lib.STORAGE_CAP + 1e-9: fail(f"storage {storage:.2f}x > cap {lib.STORAGE_CAP}")
+if not NOLIMIT and bytes_frac > lib.BUDGET + 1e-9: fail(f"over budget: bytes_frac {bytes_frac:.4f} > {lib.BUDGET}")
 if t_build > BUILD_LIMIT: fail(f"build took {t_build:.0f} s > {BUILD_LIMIT} s")
 meta = {n: dict(C=m.C, K=m.K, L=m.L, m=m.m, bits=m.bits, had=m.had) for n, m in zip(names, luts)}
 torch.save({"state": model.state_dict(), "meta": meta}, f"{OUT}/lut.pt")
